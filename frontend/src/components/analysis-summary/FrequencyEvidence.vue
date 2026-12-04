@@ -157,14 +157,14 @@ function selectWindow(edge) {
 }
 
 .frequency-table tbody th {
-  color: #415977;
+  color: var(--paper-text, #415977);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 .frequency-table :is(th, td):last-child { text-align: right; }
-.frequency-table strong { color: #20334b; }
+.frequency-table strong { color: var(--paper-text, #20334b); }
 
 .frequency-axis,
 .frequency-track {
@@ -215,7 +215,7 @@ function selectWindow(edge) {
   border: 1px solid var(--line);
   border-radius: 3px;
   background: #f8fafd;
-  color: #415977;
+  color: var(--paper-text, #415977);
   line-height: 1;
 }
 

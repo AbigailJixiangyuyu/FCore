@@ -37,8 +37,9 @@ export function useLinkPrediction(store, { context, ready }) {
   }))
   const availableHorizons = computed(() => targets.filter(t => t.model.value?.status === 'ready').map(t => t.horizon))
   const draftTarget = computed(() => targets[store.futureDraft.horizon - 1])
-  const predictionModels = computed(() => draftTarget.value.query)
-  const draftModel = computed(() => draftTarget.value.model.value)
+  const predictionModels = computed(() => (draftTarget.value ?? targets[0]).query)
+  const draftModel = computed(() => draftTarget.value?.model.value ??
+    (!availableHorizons.value.length ? targets[0].model.value : null))
   const hasActiveRun = computed(() => inFuture.value && !!store.analysisRunId)
   const { query: submittedModels, model: activePredictionModel } = usePredictionModel(
     context, () => store.futureSubmitted.horizon, hasActiveRun,
@@ -64,6 +65,7 @@ export function useLinkPrediction(store, { context, ready }) {
       ? response : null
   })
   const predictionRequest = computed(function () {
+    if (!hasActiveRun.value) return null
     if (submittedModels.isFetching.value || submittedModels.isError.value) return submittedModels
     if (canPredict.value &&
       (prediction.isFetching.value || prediction.isError.value)) return prediction
@@ -76,11 +78,11 @@ export function useLinkPrediction(store, { context, ready }) {
     draftModel.value.status !== 'ready' || (draftUsesSubmittedModel.value && modelChanged.value)
   ))
   const predictionMessage = computed(function () {
+    if (!hasActiveRun.value) return 'Run a prediction to see the community.'
     if (matchingPrediction.value) return matchingPrediction.value.message
     const model = activePredictionModel.value
     if (model?.status !== 'ready') return model?.message || 'The prediction model is unavailable for this dataset.'
     if (modelChanged.value) return 'The model version changed. Check the model before running the prediction again.'
-    if (!store.analysisRunId) return 'Run a prediction to see the community.'
     return 'No predicted community.'
   })
 

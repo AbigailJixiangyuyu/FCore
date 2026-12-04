@@ -42,7 +42,7 @@
   text-align: left;
   padding: 3px 6px;
   background: #f0f3f8;
-  color: #506681;
+  color: var(--paper-text, #506681);
   font-weight: 700;
   line-height: 18px;
 }
@@ -70,7 +70,7 @@
   height: 26px;
 }
 .graph-toolbar output {
-  color: #7187a4;
+  color: var(--paper-text, #7187a4);
   min-width: 38px;
   text-align: center;
 }
@@ -119,7 +119,7 @@
 .account-label {
   position: absolute;
   padding-inline: var(--graph-label-inline-padding);
-  color: #60738b;
+  color: var(--paper-text, #60738b);
   white-space: nowrap;
   background: #ffffffd9;
   border-radius: 2px;
@@ -127,7 +127,7 @@
 .account-hit.focused .account-label,
 .account-hit.hovered .account-label,
 .community-hover .account-hit[data-matched="true"] .account-label {
-  color: #20334b;
+  color: var(--paper-text, #20334b);
 }
 .graph-renderer:focus-visible {
   outline: 2px solid #b6c8f6;
@@ -168,7 +168,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 12px;
-  color: #6f84a0;
+  color: var(--paper-text, #6f84a0);
 }
 .graph-legend > span {
   display: inline-flex;

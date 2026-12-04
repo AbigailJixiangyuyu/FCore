@@ -1,6 +1,5 @@
 {
   "dataset_id": "ethereum-eth",
-  "dataset_version": "ethereum-eth-v1-5881daf1a63b-undirected-v1",
   "name": "Ethereum",
   "synthetic": false,
   "seed": 0,

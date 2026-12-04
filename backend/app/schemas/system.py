@@ -7,6 +7,10 @@ Granularity = Literal["original", "weekly", "monthly"]
 MINUTES = {"weekly": 7 * 1440, "monthly": 30 * 1440}
 
 
+def snapshot_granularity(minutes: int) -> Granularity:
+    return next((grain for grain, width in MINUTES.items() if width == minutes), "original")
+
+
 def available_granularities(dataset_id: str, snapshot_minutes: int) -> list[Granularity]:
     if dataset_id == "email-eu-core-dept3" or snapshot_minutes == MINUTES["weekly"]:
         return ["weekly", "monthly"]
@@ -42,7 +46,6 @@ class DatasetQueryDefaults(BaseModel):
 
 class DatasetSummary(BaseModel):
     dataset_id: str
-    dataset_version: str
     name: str
     synthetic: bool = False
     timestamp_unit: Literal["seconds"] = "seconds"
@@ -51,6 +54,11 @@ class DatasetSummary(BaseModel):
     observed_until: str = ""
     has_demo_updates: bool = False
     query_defaults: DatasetQueryDefaults | None = None
+
+    @computed_field
+    @property
+    def granularity(self) -> Granularity:
+        return snapshot_granularity(self.snapshot_minutes)
 
     @computed_field
     @property

@@ -1,6 +1,5 @@
 {
   "dataset_id": "email-eu-core-dept3",
-  "dataset_version": "email-eu-core-dept3-v2-430dde7de92f",
   "name": "EmailDept3",
   "synthetic": false,
   "seed": 0,

@@ -73,7 +73,7 @@
   align-items: center;
   gap: 7px;
   height: 15px;
-  color: #506681;
+  color: var(--paper-text, #506681);
   line-height: 15px;
   white-space: nowrap;
 }
@@ -172,7 +172,7 @@
   border: 0;
   border-radius: 3px;
   background: transparent;
-  color: #5c728f;
+  color: var(--paper-text, #5c728f);
   line-height: 20px;
   text-align: center;
 }

@@ -1,6 +1,6 @@
 import { watch } from 'vue'
-
-import { useWorkbenchStore } from '../stores/workbench.js'
+import { DEFAULT_DATASET_ID, useWorkbenchStore } from '../stores/workbench.js'
+import queryDefaults from '../../../config/query-defaults.json' with { type: 'json' }
 import { useAnomalyQuery } from './workbench/useAnomalyQuery.js'
 import { useEvidenceQuery } from './workbench/useEvidenceQuery.js'
 import { useLinkPrediction } from './workbench/useLinkPrediction.js'
@@ -14,7 +14,29 @@ export function useWorkbenchData(layout) {
   const anomalies = useAnomalyQuery(store, snapshots, selectTime)
   const evidence = useEvidenceQuery(store, snapshots, structures.selected)
   const prediction = useLinkPrediction(store, snapshots)
-  watch(() => snapshots.context.value?.dataset_version, store.clearAnalysis, { flush: 'sync' })
+
+  let paperQueryStarted = false
+  watch([layout, snapshots.system.datasets, snapshots.context], ([mode, datasets, ctx]) => {
+    if (mode !== 'paper') {
+      paperQueryStarted = false
+      return
+    }
+    if (paperQueryStarted) return
+    const ethereum = datasets.find(item => item.dataset_id === DEFAULT_DATASET_ID)
+    if (!ethereum) return
+    if (ctx?.dataset_id !== ethereum.dataset_id || ctx.granularity !== 'weekly') {
+      snapshots.selectDataset(ethereum)
+      snapshots.selectGranularity('weekly')
+      return
+    }
+    paperQueryStarted = true
+    store.selectAlgorithm('pattern', 'periodic')
+    Object.assign(store.historyDraft, queryDefaults[ethereum.dataset_id].periodic, {
+      start_snapshot_id: 'S01', end_snapshot_id: 'S11',
+    })
+    store.historyAnchor = store.historyDraft.account
+    store.commitHistory()
+  }, { immediate: true })
 
   function prepareHistorySelection() {
     if (store.stage === 'history') return

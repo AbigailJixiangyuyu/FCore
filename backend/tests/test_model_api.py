@@ -16,10 +16,10 @@ from app.core.config import Settings
 from app.repositories.datasets import DatasetRepository
 from app.services.anomalies import prepare_training
 from app.repositories.dataset_writer import write_dataset
-from scripts.generate_sample import DATASET_VERSION, generate_dataset
+from scripts.generate_sample import generate_dataset
 
 DATASET = "synthetic-small"
-CONTEXT = {"dataset_id": DATASET, "dataset_version": DATASET_VERSION}
+CONTEXT = {"dataset_id": DATASET}
 HISTORY = [f"S{index:02d}" for index in range(1, 12)]
 ANOMALIES = "/api/anomalies/discover"
 MODELS = f"/api/datasets/{DATASET}/link-prediction/models"
@@ -60,7 +60,7 @@ def current_community(client: TestClient) -> dict:
 
 
 def model_statuses(client: TestClient, horizon: int = 1) -> dict[str, str]:
-    response = client.get(MODELS, params={"dataset_version": DATASET_VERSION, "horizon": horizon})
+    response = client.get(MODELS, params={"horizon": horizon})
     assert response.status_code == 200, response.text
     assert response.json()["horizon"] == horizon
     return {row["id"]: row["status"] for row in response.json()["models"]}

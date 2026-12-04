@@ -113,21 +113,8 @@ def dataset_files(source: Path) -> dict:
                 "kind": kind,
             }
         )
-    identity = json.dumps(
-        {
-            "source": fingerprints["uncompressed_sha256"],
-            "converter": CONVERTER_VERSION,
-            "retained_start_inclusive": RETAINED_START_INCLUSIVE,
-            "retained_end_exclusive": RETAINED_END_EXCLUSIVE,
-            "snapshot_count": SNAPSHOT_COUNT,
-            "snapshot_minutes": snapshot_minutes,
-        },
-        sort_keys=True,
-    )
-    version = f"{DATASET_ID}-v2-{hashlib.sha256(identity.encode()).hexdigest()[:12]}"
     manifest = DatasetManifest(
         dataset_id=DATASET_ID,
-        dataset_version=version,
         name="EmailDept3",
         synthetic=False,
         seed=0,
@@ -256,7 +243,6 @@ def main() -> None:
         json.dumps(
             {
                 "dataset_id": DATASET_ID,
-                "dataset_version": manifest["dataset_version"],
                 "output": str(args.output.resolve()),
                 "snapshot_minutes": manifest["snapshot_minutes"],
                 "timestamp_basis": manifest["timestamp_basis"],

@@ -1,7 +1,7 @@
 """Turn a single interaction CSV into the demo's observed snapshot package."""
 
-import hashlib
 import math
+import re
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -102,14 +102,11 @@ def import_dataset(data_dir: Path, filename: str, content: bytes) -> DatasetMani
         minute = int(event["t"]) // 60
         windows[(minute - start_minute) // width].append(event)
 
-    # Retrying the same named file reuses the completed package.
-    fingerprint = hashlib.sha256(content).hexdigest()
-    identity = hashlib.sha256(f"{filename}/{fingerprint}".encode()).hexdigest()[:24]
-    dataset_id = f"imported-{identity}"
+    name = filename[:-4].strip() or "Imported Dataset"
+    slug = re.sub(r"[\W_]+", "-", name.casefold()).strip("-")[:48].rstrip("-") or "dataset"
     manifest = DatasetManifest(
-        dataset_id=dataset_id,
-        dataset_version=f"{dataset_id}-v1",
-        name=filename[:-4].strip() or "Imported Dataset",
+        dataset_id=f"imported-{slug}",
+        name=name,
         synthetic=False,
         seed=0,
         snapshot_minutes=width,
@@ -126,5 +123,5 @@ def import_dataset(data_dir: Path, filename: str, content: bytes) -> DatasetMani
         ],
         **{f"{snapshot_id(index)}.csv": events for index, events in enumerate(windows)},
     }
-    publish_dataset(data_dir, dataset_id, files)
+    manifest.dataset_id = publish_dataset(data_dir, manifest.dataset_id, files)
     return manifest

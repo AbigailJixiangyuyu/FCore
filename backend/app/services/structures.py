@@ -33,26 +33,26 @@ def make_structure(
 ) -> Structure:
     snapshot_id = snapshot_id or scope.manifest.observed_until
     members = sorted(set(members))
-    fingerprint = [
-        scope.context.dataset_id,
-        scope.context.dataset_version,
-        scope.context.observed_until,
-        snapshot_id,
-        origin,
-        parameters,
-        members,
-    ]
-    if origin == "pattern":
-        fingerprint.append(method)
-        if evidence and "witness_start_snapshot_id" in evidence:
-            fingerprint.append(evidence["witness_start_snapshot_id"])
-    membership_hash = hashlib.sha256(
-        json.dumps(fingerprint, sort_keys=True).encode()
-    ).hexdigest()[:24]
     if metrics is None:
         if metrics_frame is None:
             metrics_frame = scope.repository.snapshot(scope.context.dataset_id, snapshot_id)
         metrics = selection_metrics(metrics_frame, members, pattern_qualified_pairs(evidence))
+    fingerprint = [
+        scope.context.dataset_id,
+        scope.context.granularity,
+        scope.context.observed_until,
+        scope.manifest.snapshots[-2].ends_at,
+        snapshot_id,
+        origin,
+        method,
+        parameters,
+        members,
+        metrics,
+        evidence,
+    ]
+    membership_hash = hashlib.sha256(
+        json.dumps(fingerprint, sort_keys=True).encode()
+    ).hexdigest()[:24]
     label = f"Community {identifier}"
     if origin == "pattern":
         label = f"Subgraph {identifier}"
@@ -60,7 +60,7 @@ def make_structure(
         structure_id=identifier,
         label=label,
         dataset_id=scope.context.dataset_id,
-        dataset_version=scope.context.dataset_version,
+        granularity=scope.context.granularity,
         observed_until=scope.context.observed_until,
         snapshot_id=snapshot_id,
         origin=origin,

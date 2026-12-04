@@ -42,7 +42,7 @@
 .control-window,
 .compact-field {
   margin: 8px 0 0;
-  color: #657a97;
+  color: var(--paper-text, #657a97);
 }
 .compact-field {
   display: grid;

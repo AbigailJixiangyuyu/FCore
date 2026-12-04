@@ -64,8 +64,17 @@ def test_week_boundary_duplicates_and_empty_history(tmp_path):
 def test_view_context_scopes_queries_evidence_and_models(app_with_test_core):
     with TestClient(app_with_test_core(Settings())) as client:
         path = "/api/datasets/ethereum-eth"
+        # Clients select the latest dataset, independently of the requested time granularity.
+        schema = client.get("/openapi.json").text
+        assert '"dataset_version"' not in schema and '"data_fingerprint"' not in schema
+        weekly = client.get(path + "/snapshots").json()
+        assert weekly["granularity"] == "weekly" and "dataset_version" not in weekly
+        default = client.post("/api/queries/max-core", json={"dataset_id": "ethereum-eth"}).json()
+        assert "data_fingerprint" not in weekly and "data_fingerprint" not in default
+        assert default["granularity"] == "weekly" and default["observed_until"] == weekly["observed_until"] == "S12"
         monthly = client.get(path + "/snapshots?granularity=monthly").json()
-        ctx = {key: monthly[key] for key in ("dataset_id", "dataset_version", "observed_until")}
+        assert monthly["granularity"] == "monthly" and monthly["observed_until"] == "S03"
+        ctx = {key: monthly[key] for key in ("dataset_id", "granularity", "observed_until")}
         result = client.post("/api/queries/max-core", json={**ctx, "algorithm": "pkmc"}).json()["structures"][0]
         assert result["snapshot_id"] == "S03"
         series = client.post("/api/evidence/series", json={**ctx, "structures": [result]}).json()
@@ -75,7 +84,7 @@ def test_view_context_scopes_queries_evidence_and_models(app_with_test_core):
         assert client.post("/api/evidence/series", json={**wrong, "structures": [result]}).status_code == 409
         assert client.get(path + "/snapshots/S04", params=ctx).status_code == 404
         model, = client.get(path + "/link-prediction/models", params=ctx).json()["models"]
-        assert model["status"] == "not_ready" and "four historical" in model["message"]
+        assert model["status"] == "not_ready" and "4 historical snapshots" in model["message"]
 
 
 def test_static_append_reslices_at_the_new_cutoff(app_with_test_core):
@@ -88,7 +97,7 @@ def test_static_append_reslices_at_the_new_cutoff(app_with_test_core):
         assert client.get(path, params={"granularity": "original"}).status_code == 422
         old = client.get(path, params={"granularity": "weekly"}).json()
         assert client.get(path).json() == old
-        upload = client.post(path, data={"operation_id": str(uuid4()), "dataset_version": base["dataset_version"],
+        upload = client.post(path, data={"operation_id": str(uuid4()),
                                         "observed_until": base["observed_until"]},
                              files={"file": ("update.csv", b"u,v\nnew1,new2\n")})
         assert upload.status_code == 201
@@ -96,9 +105,9 @@ def test_static_append_reslices_at_the_new_cutoff(app_with_test_core):
         old_cutoff = datetime.fromisoformat(old["snapshots"][-2]["ends_at"])
         assert datetime.fromisoformat(view["snapshots"][-2]["ends_at"]) == old_cutoff + timedelta(minutes=base["snapshot_minutes"])
         current_url = path + "/" + view["observed_until"]
-        graph = client.get(current_url, params={"dataset_version": view["dataset_version"]}).json()
+        graph = client.get(current_url, params={"granularity": "weekly"}).json()
         assert [(edge["u"], edge["v"], edge["transaction_count"]) for edge in graph["edges"]] == [("new1", "new2", None)]
-        assert client.get(current_url, params={"dataset_version": old["dataset_version"]}).status_code == 409
+        assert old["observed_until"] != view["observed_until"]
         previous = client.get(path + "/" + view["snapshots"][-3]["snapshot_id"],
-                              params={"dataset_version": view["dataset_version"]}).json()
+                              params={"granularity": "weekly"}).json()
         assert not previous["edges"]

@@ -65,31 +65,34 @@ class DatasetRepository:
     def __init__(self, data_dir: Path):
         self.data_dir = data_dir
         self._files: dict[tuple[str, str], object] = {}
+        self._packages: dict[str, tuple[Path, DatasetManifest]] = {}
 
     def manifests(self) -> list[DatasetManifest]:
-        return [
-            DatasetManifest.model_validate_json(path.read_text(encoding="utf-8"))
-            for path in sorted(self.data_dir.glob("*/manifest.json"))
-        ]
+        return [DatasetManifest.model_validate_json(path.read_bytes())
+                for path in sorted(self.data_dir.glob("*/manifest.json"))]
 
     def locate(self, dataset_id: str) -> tuple[Path, DatasetManifest]:
+        if dataset_id in self._packages:
+            return self._packages[dataset_id]
         for path in sorted(self.data_dir.glob("*/manifest.json")):
-            manifest = DatasetManifest.model_validate_json(
-                path.read_text(encoding="utf-8")
-            )
+            manifest = DatasetManifest.model_validate_json(path.read_bytes())
             if manifest.dataset_id == dataset_id:
-                return path.parent, manifest
+                self._packages[dataset_id] = (path.parent, manifest)
+                return self._packages[dataset_id]
         raise HTTPException(404, "Dataset not found.")
 
-    def validate_context(
-        self, dataset_id: str, version: str, cutoff: str | None
-    ) -> DatasetManifest:
-        _, manifest = self.locate(dataset_id)
-        if manifest.dataset_version != version:
-            raise HTTPException(409, "The dataset version changed. Reload the dataset.")
-        if cutoff is not None and cutoff != manifest.observed_until:
-            raise HTTPException(422, f"The observation cutoff is {manifest.observed_until}.")
-        return manifest
+    def snapshot_cache_key(self, dataset_id: str, snapshot_ids: tuple[str, ...]) -> tuple:
+        """Track the local files used by a cached core decomposition."""
+        directory, _ = self.locate(dataset_id)
+        names = ("manifest.json", "observed.json", *(f"{sid}.csv" for sid in snapshot_ids))
+        files = []
+        for name in names:
+            try:
+                stat = (directory / name).stat()
+            except FileNotFoundError as error:
+                raise HTTPException(404, "A local data file is missing.") from error
+            files.append((name, stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns))
+        return directory, tuple(files)
 
     def read(self, dataset_id: str, filename: str):
         # filename is always an application constant, never a URL-supplied path.

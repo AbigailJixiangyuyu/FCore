@@ -13,7 +13,7 @@ from app.core.config import Settings
 from app.main import create_app
 from app.repositories.datasets import DatasetRepository
 from app.repositories.dataset_writer import write_dataset
-from scripts.generate_sample import DATASET_VERSION, generate_dataset
+from scripts.generate_sample import generate_dataset
 from scripts.import_email_dept3 import SOURCE_FILENAME, import_dataset
 
 ENDPOINT = "/api/datasets/synthetic-small/aggregate"
@@ -29,7 +29,6 @@ def sample(tmp_path_factory):
 
 def parameters(start="S03", end="S07", **overrides):
     return {
-        "dataset_version": DATASET_VERSION,
         "start_snapshot_id": start,
         "end_snapshot_id": end,
         **overrides,
@@ -87,10 +86,7 @@ def test_undirected_loading_counts_duplicate_interactions_and_retains_isolated_n
         ("a-001", "a-002", 5.125),
     ]
     with TestClient(create_app(Settings(project_root=tmp_path))) as client:
-        payload = client.get(
-            "/api/datasets/synthetic-small/snapshots/S01",
-            params={"dataset_version": DATASET_VERSION},
-        ).json()
+        payload = client.get("/api/datasets/synthetic-small/snapshots/S01").json()
     assert payload["stats"]["transaction_count"] == 3
     assert payload["stats"]["internal_edges"] == 1
     assert payload["core_numbers"] == {"a-001": 1, "a-002": 1, "a-003": 0}
@@ -105,10 +101,7 @@ def test_millisecond_timestamps_fail_snapshot_validation(tmp_path):
     files["S01.csv"][0]["t"] = 1_767_232_800_000
     write_dataset(directory, files)
     with TestClient(create_app(Settings(project_root=tmp_path))) as client:
-        response = client.get(
-            "/api/datasets/synthetic-small/snapshots/S01",
-            params={"dataset_version": DATASET_VERSION},
-        )
+        response = client.get("/api/datasets/synthetic-small/snapshots/S01")
     assert response.status_code == 422
     assert "Unix seconds" in response.json()["detail"]
 

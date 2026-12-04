@@ -7,7 +7,7 @@ from starlette.concurrency import run_in_threadpool
 
 from algorithms.link_prediction.data import MAX_FORECAST_HORIZON
 from app.repositories.granularity import view_repository
-from app.schemas.system import Granularity
+from app.schemas.system import Granularity, snapshot_granularity
 from app.services.snapshot_updates import request_repository
 from app.schemas.analysis import (
     AffinityQuery,
@@ -53,16 +53,16 @@ def analysis_scope(request: Request, context: AnalysisContext) -> AnalysisScope:
     return AnalysisScope(request_repository(request), context)
 
 
-def graph_scope(request: Request, dataset_id: str, dataset_version: str, cutoff: str | None):
+def graph_scope(request: Request, dataset_id: str, granularity: Granularity | None, cutoff: str | None):
     fields = {"observed_until": cutoff} if cutoff is not None else {}
-    return analysis_scope(request, AnalysisContext(dataset_id=dataset_id, dataset_version=dataset_version, **fields))
+    return analysis_scope(request, AnalysisContext(dataset_id=dataset_id, granularity=granularity, **fields))
 
 
 @router.get("/datasets/{dataset_id}/snapshots")
 def snapshot_catalog(dataset_id: str, request: Request, granularity: Granularity | None = None) -> dict:
     repository = view_repository(request_repository(request), dataset_id, granularity)
     _, manifest = repository.locate(dataset_id)
-    return manifest.model_dump()
+    return {**manifest.model_dump(), "granularity": snapshot_granularity(manifest.snapshot_minutes)}
 
 
 @router.get(
@@ -71,11 +71,11 @@ def snapshot_catalog(dataset_id: str, request: Request, granularity: Granularity
 def snapshot(
     dataset_id: str,
     snapshot_id: str,
-    dataset_version: str,
     request: Request,
+    granularity: Granularity | None = None,
     observed_until: str | None = None,
 ) -> dict:
-    return snapshot_graph(graph_scope(request, dataset_id, dataset_version, observed_until), snapshot_id)
+    return snapshot_graph(graph_scope(request, dataset_id, granularity, observed_until), snapshot_id)
 
 
 @router.get("/datasets/{dataset_id}/aggregate", response_model=AggregateResponse)
@@ -83,32 +83,32 @@ def aggregate(
     dataset_id: str,
     start_snapshot_id: str,
     end_snapshot_id: str,
-    dataset_version: str,
     request: Request,
+    granularity: Granularity | None = None,
     observed_until: str | None = None,
 ) -> dict:
     return aggregate_graph(
-        graph_scope(request, dataset_id, dataset_version, observed_until), start_snapshot_id, end_snapshot_id
+        graph_scope(request, dataset_id, granularity, observed_until), start_snapshot_id, end_snapshot_id
     )
 
 
 @router.get("/datasets/{dataset_id}/observed-aggregate", response_model=AggregateResponse)
 def dataset_overview(
-    dataset_id: str, dataset_version: str, request: Request, observed_until: str | None = None
+    dataset_id: str, request: Request, granularity: Granularity | None = None, observed_until: str | None = None
 ) -> dict:
-    return observed_aggregate(graph_scope(request, dataset_id, dataset_version, observed_until))
+    return observed_aggregate(graph_scope(request, dataset_id, granularity, observed_until))
 
 
 @router.get("/datasets/{dataset_id}/window-coreness")
 def window_coreness(
     dataset_id: str,
     start_snapshot_id: str,
-    dataset_version: str,
     request: Request,
+    granularity: Granularity | None = None,
     observed_until: str | None = None,
 ) -> dict:
     return current_window_coreness(
-        graph_scope(request, dataset_id, dataset_version, observed_until), start_snapshot_id
+        graph_scope(request, dataset_id, granularity, observed_until), start_snapshot_id
     )
 
 
@@ -192,12 +192,12 @@ async def follow_up_report(
 @router.get("/datasets/{dataset_id}/link-prediction/models", response_model=LinkPredictionModelsResponse)
 def prediction_models(
     dataset_id: str,
-    dataset_version: str,
     request: Request,
+    granularity: Granularity | None = None,
     observed_until: str | None = None,
     horizon: int = Query(default=1, ge=1, le=MAX_FORECAST_HORIZON),
 ) -> dict:
-    scope = graph_scope(request, dataset_id, dataset_version, observed_until)
+    scope = graph_scope(request, dataset_id, granularity, observed_until)
     return model_catalog(scope, request.app.state.settings.models_dir, horizon=horizon)
 
 

@@ -55,7 +55,7 @@ def test_fixed_window_communities_evidence_and_index_reuse(app_with_test_core, m
     monkeypatch.setattr(DatasetRepository, "read", history_only)
     with TestClient(app_with_test_core(Settings())) as client:
         contexts = {
-            d["dataset_id"]: {key: d[key] for key in ("dataset_id", "dataset_version", "observed_until")}
+            d["dataset_id"]: {key: d[key] for key in ("dataset_id", "granularity", "observed_until")}
             for d in client.get("/api/datasets").json()["datasets"]
         }
         endpoint = "/api/patterns/mine"
@@ -92,6 +92,6 @@ def test_fixed_window_communities_evidence_and_index_reuse(app_with_test_core, m
         for changes, status in [
             ({"end_snapshot_id": "S12"}, 422), ({"k": 0}, 422), ({"account": "a-001"}, 422),
             ({"start_snapshot_id": "S02"}, 422), ({"end_snapshot_id": "S99"}, 404),
-            ({"dataset_version": "stale"}, 409),
+            ({"granularity": "invalid"}, 422),
         ]:
             assert client.post(endpoint, json={**request, **changes}).status_code == status

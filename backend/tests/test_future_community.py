@@ -7,7 +7,7 @@ from app.core.config import Settings
 from app.repositories.datasets import DatasetRepository
 from app.services import link_prediction
 from app.repositories.dataset_writer import write_dataset
-from scripts.generate_sample import DATASET_ID, DATASET_VERSION, generate_dataset
+from scripts.generate_sample import DATASET_ID, generate_dataset
 
 
 def triangle(a, b, c):
@@ -83,7 +83,7 @@ def test_future_local_core_uses_snapshot_member_union_and_strict_threshold(
 
     monkeypatch.setattr(link_prediction, "full_network_prediction", fixture_scores)
     body = {
-        "dataset_id": DATASET_ID, "dataset_version": DATASET_VERSION,
+        "dataset_id": DATASET_ID,
         "account": q, "k": 2,
     }
     with TestClient(app_with_test_core(settings)) as client:

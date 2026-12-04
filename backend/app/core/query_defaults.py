@@ -30,17 +30,12 @@ def apply_query_defaults(value: Any, method: str) -> Any:
     if method == "burst":
         # Omitted accounts continue to request the global bursting core.
         defaults.pop("account", None)
-    if method in ("historical_core", "temporal_core") and ("start_snapshot_id" in value or "end_snapshot_id" in value or ":" in str(value.get("dataset_version", ""))):
-        # A submitted range replaces both configured bounds.
+    if method in ("historical_core", "temporal_core"):
+        # Resolve window defaults after selecting the effective time granularity.
         defaults.pop("start_snapshot_id", None)
         defaults.pop("end_snapshot_id", None)
     parameters = {**defaults, **value}
-    if method in ("periodic", "durable", "burst", "future_core"):
-        account = parameters.get("account")
-        if isinstance(account, str):
-            # Built-in query forms already normalize whitespace, but uploaded IDs are literal.
-            version = value.get("dataset_version")
-            demo_update = isinstance(version, str) and version.startswith(f"{dataset_id}-demo-")
-            if not account.strip() or (isinstance(dataset_id, str) and dataset_id in QUERY_DEFAULTS and not demo_update):
-                parameters["account"] = account.strip()
+    account = parameters.get("account")
+    if method in ("periodic", "durable", "burst", "future_core") and isinstance(account, str) and not account.strip():
+        parameters["account"] = ""
     return parameters

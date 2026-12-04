@@ -3,7 +3,6 @@ import { computed, ref, toValue, watch } from 'vue'
 
 import { getAggregate, getCatalog, getObservedAggregate, getSnapshot, matchesContext } from '../../api/analysis.js'
 import { snapshotId } from '../../domain/timeline.js'
-import { DEFAULT_DATASET_ID } from '../../stores/workbench.js'
 import { useSystemStatus } from '../useSystemStatus.js'
 
 export function useSnapshotQuery({ context, snapshotId, enabled, staleTime }) {
@@ -32,16 +31,9 @@ export function useSnapshotQueries(store, layout) {
   function selectDataset(item) {
     if (item.dataset_id === store.datasetId) return
     store.selectDataset(item)
-    if (paper.value) localStorage.setItem('fcore:paper-dataset', item.dataset_id)
   }
   const connected = computed(() => system.connectionState.value === 'connected')
   const dataset = computed(() => system.datasets.value.find(item => item.dataset_id === store.datasetId))
-  watch([system.datasets, paper], ([datasets, inPaper]) => {
-    if (!inPaper || dataset.value || !datasets.length) return
-    const savedId = localStorage.getItem('fcore:paper-dataset')
-    selectDataset(datasets.find(item => item.dataset_id === savedId) ??
-      datasets.find(item => item.dataset_id === DEFAULT_DATASET_ID) ?? datasets[0])
-  }, { immediate: true })
   watch([() => dataset.value?.dataset_id, paper], ([id, inPaper]) => {
     if (!inPaper || !id) {
       granularity.value = undefined
@@ -52,18 +44,27 @@ export function useSnapshotQueries(store, layout) {
     granularity.value = choices.includes(saved) ? saved : choices[0]
   }, { immediate: true, flush: 'sync' })
   const catalog = useQuery({
-    queryKey: computed(() => ['catalog', dataset.value?.dataset_id, dataset.value?.dataset_version, granularity.value]),
+    queryKey: computed(() => ['catalog', dataset.value?.dataset_id, dataset.value?.observed_until, granularity.value]),
     queryFn: ({ signal, queryKey: [, id, , grain] }) => getCatalog(id, { signal }, grain),
     enabled: computed(() => connected.value && !!dataset.value && !!granularity.value),
   })
   const context = computed(() => {
     const view = catalog.data.value
-    if (!granularity.value || !view || view.dataset_id !== dataset.value?.dataset_id) return null
-    const { dataset_id, dataset_version, observed_until } = view
-    return { dataset_id, dataset_version, observed_until }
+    if (!view || view.granularity !== granularity.value || view.dataset_id !== dataset.value?.dataset_id) return null
+    const { dataset_id, granularity: viewGrain, observed_until } = view
+    return {
+      dataset_id, granularity: viewGrain, observed_until,
+      observedEnd: view.snapshots.at(-2).ends_at, pageLocal: view.has_demo_updates,
+    }
   })
-  watch(() => catalog.data.value?.dataset_version, version => {
-    if (version) store.selectDataset(catalog.data.value)
+  watch(context, (next, previous) => {
+    if (!next) {
+      store.clearAnalysis()
+      return
+    }
+    if (matchesContext(next, previous)) return
+    const view = catalog.data.value
+    store.selectDataset(view, view.snapshot_minutes !== dataset.value.snapshot_minutes)
   }, { immediate: true, flush: 'sync' })
   const ready = computed(() => connected.value && !!context.value)
   const present = useSnapshotQuery({ context, snapshotId: () => store.observedUntil, enabled: ready })

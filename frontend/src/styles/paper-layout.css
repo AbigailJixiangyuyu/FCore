@@ -1,10 +1,26 @@
+:root:has(.workbench[data-layout='paper']) {
+  /* Include menus and dialogs that Element Plus mounts under body. */
+  --paper-text: #000;
+  --muted: var(--paper-text);
+  --el-text-color-primary: var(--paper-text);
+  --el-text-color-regular: var(--paper-text);
+  --el-text-color-secondary: var(--paper-text);
+  --el-text-color-placeholder: var(--paper-text);
+  --el-text-color-disabled: var(--paper-text);
+  --el-disabled-text-color: var(--paper-text);
+}
+
 .workbench[data-layout='paper'] {
   --paper-workspace-reduction: 80px;
-  --paper-workspace-floor: 356px;
-  --paper-summary-height: 304px;
-  --paper-row-gap: 3px;
+  --paper-workspace-floor: 507px;
+  --paper-summary-height: 268px;
+  --paper-row-gap: 2px;
   --paper-annotation-color: #ff8000;
   --paper-annotation-width: 2.5px;
+
+  .control-parameters .el-select__placeholder.is-transparent {
+    color: #a8abb2;
+  }
 
   .time-navigation,
   .workspace > .panel,
@@ -27,31 +43,31 @@
     place-items: center;
     box-sizing: border-box;
     flex: none;
-    width: 33px;
-    height: 33px;
+    width: 35px;
+    height: 35px;
     border: var(--paper-annotation-width) solid currentColor;
     border-radius: 50%;
     background: white;
     color: var(--paper-annotation-color);
-    font: bold 25px/1 Arial, sans-serif;
+    font: bold 33px/1 Arial, sans-serif;
     font-variant-numeric: tabular-nums;
   }
 
   .panel-heading { padding-block: 3px; }
 
-  /* Stop shrinking short windows once the ranking needs the remaining space. */
+  /* Keep the default periodic query's action row fully visible. */
   .workspace {
-    height: min(
-      var(--workspace-height),
-      max(var(--paper-workspace-floor), calc(var(--workspace-height) - var(--paper-workspace-reduction)))
+    height: max(
+      var(--paper-workspace-floor),
+      calc(var(--workspace-height) - var(--paper-workspace-reduction))
     );
   }
 
   .analysis-summary {
-    height: clamp(272px, 38dvh, var(--paper-summary-height));
+    height: clamp(244px, 33dvh, var(--paper-summary-height));
   }
   .summary-column {
-    padding-block: 8px;
+    padding-block: 6px;
   }
   .summary-heading,
   .anomaly-panel .result-title {
@@ -97,7 +113,20 @@
     margin-top: 6px;
   }
 
+  @media (max-width: 1280px) {
+    .dataset-summary {
+      padding-inline: 8px;
+      scrollbar-gutter: auto;
+    }
+    .dataset-summary .summary-facts dd {
+      flex-shrink: 0;
+      max-width: 58%;
+    }
+  }
+
   @media (height < 900px), (max-width: 1280px) and (max-height: 920px) {
+    --paper-workspace-floor: 414px;
+
     .control-panel {
       .control-stages { padding-block: 2px; }
       .sidebar-content { padding: 5px 8px; }

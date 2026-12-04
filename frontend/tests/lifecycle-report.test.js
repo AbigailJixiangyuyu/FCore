@@ -43,10 +43,10 @@ test('paper refresh restores submitted evidence, Markdown, turns and drafts for 
   workbench.viewLayout.value = 'video'
   assert.equal(createReport().report.value, null)
   workbench.viewLayout.value = 'paper'
-  context.value = { ...context.value, dataset_version: 'v2' }
+  context.value = { ...context.value, granularity: 'monthly' }
   assert.deepEqual(restored.slots.value, {})
   assert.equal(restored.report.value, null)
-  context.value = { ...context.value, dataset_version: 'v1' }
+  context.value = { ...context.value, granularity: 'weekly' }
   assert.equal(restored.report.value.initial_prompt, 'Summarize')
 })
 
@@ -62,7 +62,7 @@ function setupReport(t) {
     }), { headers: { 'Content-Type': 'application/jsonl' } }))
     return writer
   }
-  const context = ref({ dataset_id: 'test', dataset_version: 'v1', observed_until: 'S12' })
+  const context = ref({ dataset_id: 'test', granularity: 'weekly', observed_until: 'S12', observedEnd: '2025-04-01' })
   const query = () => ({ isSuccess: ref(true), isFetching: ref(false), isPlaceholderData: ref(false) })
   const workbench = {
     context, store: reactive({ stage: 'history', analysisRunId: 1, futureParameters: { threshold: 0.5, horizon: 1 } }),
@@ -217,7 +217,7 @@ test('each submission enables sending and updated evidence replaces an obsolete 
   assert.deepEqual(report.report.value, result)
   assert.equal(report.canAsk.value, true)
   assert.equal(report.question.value, '')
-  context.value = { ...context.value, dataset_version: 'v2' }
+  context.value = { ...context.value, observedEnd: '2025-04-02' }
   assert.deepEqual(report.slots.value, {})
   assert.equal(report.ready.value, false)
   assert.equal(fetch.mock.callCount(), 2)
@@ -257,7 +257,8 @@ test('follow-ups carry completed turns and a fresh page starts with an empty rep
   const firstRequest = latestRequest()
   assert.equal(fetch.mock.calls[1].arguments[0], '/api/reports/follow-up')
   assert.deepEqual(firstRequest, {
-    ...context.value, ...Object.fromEntries(Object.entries(slots).map(([key, slot]) => [key, slot.reference])),
+    dataset_id: 'test', granularity: 'weekly', observed_until: 'S12',
+    ...Object.fromEntries(Object.entries(slots).map(([key, slot]) => [key, slot.reference])),
     initial_prompt: initialReport.initial_prompt, report_content: initialReport.content,
     turns: [], question: 'How many members are shared?',
   })
@@ -324,7 +325,7 @@ test('follow-ups carry completed turns and a fresh page starts with an empty rep
   const stale = discussion.ask()
   const staleStream = openStream()
   staleStream.enqueue(textLine(start))
-  context.value = { ...context.value, dataset_version: 'v2' }
+  context.value = { ...context.value, dataset_id: 'another-dataset' }
   staleStream.enqueue(textLine({ type: 'delta', content: 'Old dataset' }))
   staleStream.close()
   await stale

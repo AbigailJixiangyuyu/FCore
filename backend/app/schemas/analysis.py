@@ -2,12 +2,11 @@
 
 from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 from algorithms.link_prediction.data import MAX_FORECAST_HORIZON
-from app.core.interactions import undirected_dataset_version
 from app.core.query_defaults import apply_query_defaults
-from app.schemas.system import DatasetQueryDefaults
+from app.schemas.system import DatasetQueryDefaults, Granularity
 
 ResultKind = Literal["computed", "demo_heuristic", "demo_fixture"]
 Origin = Literal["local_core", "max_core", "density", "pattern"]
@@ -18,7 +17,7 @@ class AnalysisContext(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     dataset_id: str
-    dataset_version: str
+    granularity: Granularity | None = None
     observed_until: str = "S12"
 
 
@@ -128,7 +127,7 @@ class Structure(BaseModel):
     structure_id: str
     label: str
     dataset_id: str
-    dataset_version: str
+    granularity: Granularity
     snapshot_id: str
     observed_until: str
     origin: Origin
@@ -212,7 +211,6 @@ class SnapshotMeta(BaseModel):
 
 class DatasetManifest(BaseModel):
     dataset_id: str
-    dataset_version: str
     name: str
     synthetic: bool = True
     seed: int
@@ -225,15 +223,10 @@ class DatasetManifest(BaseModel):
     snapshots: list[SnapshotMeta]
     query_defaults: DatasetQueryDefaults | None = None
 
-    @field_validator("dataset_version")
-    @classmethod
-    def version_for_graph_data(cls, value: str) -> str:
-        return undirected_dataset_version(value)
-
 
 class AnalysisResult(BaseModel):
     dataset_id: str
-    dataset_version: str
+    granularity: Granularity
     observed_until: str
     request_id: str
     result_kind: ResultKind

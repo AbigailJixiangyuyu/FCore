@@ -61,6 +61,7 @@ export function useSystemStatus() {
     await Promise.all(queries.value.map(function (query) {
       return query.refetch()
     }))
+    await client.invalidateQueries({ predicate: query => query.queryKey[0] !== 'system' })
   }
 
   async function updateDataset(dataset) {

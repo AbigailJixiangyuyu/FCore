@@ -11,7 +11,7 @@ mine_periodic(snapshots, account="a-001", k=4, epsilon=0.2)
 ```
 
 - `snapshots` 为按时间排序的 `tuple[dict[str, frozenset[str]], ...]`。每个快照是无向简单图，使用所选区间的账户并集，缺席账户保留为空邻居。完整保留空时片，输入不被修改。
-- `k` 为正整数，`epsilon` 为 `[0,1]` 内有限数值。HTTP、数据版本、账户存在性和 Sxx 编号校验属于服务层。
+- `k` 为正整数，`epsilon` 为 `[0,1]` 内有限数值。HTTP、数据上下文、账户存在性和 Sxx 编号校验属于服务层。
 - 返回 `PatternResult(members, evidence)` 或 `None`；一个查询返回一个确定性选中的结果。
 - `evidence` 包含实际 `kcore_series`、最佳 `period`、完整块数 `frequency`、`start_index`、`end_index`，以及全部极大周期段和频谱筛选信息。时间位置从 0 开始，首尾均包含。
 - 服务层传入提交的挖掘区间。周期检测在区间内重新计算，合法无解时返回 `None`。

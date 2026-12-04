@@ -88,7 +88,7 @@ const observedQuery = computed(function () {
   }
   return !selected.value || usesCurrentWindow.value ? queryResult : snapshotQuery.value
 })
-const scene = computed(function () {
+const graphScene = computed(function () {
   if (!layout.value) return null
   if (overview.value) {
     return observedScene(snapshot.value, layout.value, {
@@ -121,6 +121,16 @@ const scene = computed(function () {
     location: location.value,
     rangeLabel: rangeLabel.value,
   })
+})
+const paperEdges = computed(() => workbench.viewLayout.value === 'paper')
+const edgeColor = computed(() => paperEdges.value ? '#707070' : graphEdgeColor)
+const scene = computed(() => {
+  const graph = graphScene.value
+  if (!graph || !paperEdges.value) return graph
+  return {
+    ...graph,
+    edges: graph.edges.map(edge => ({ ...edge, color: edgeColor.value, opacity: 1 })),
+  }
 })
 const graphStamp = computed(function () {
   if (!store.stage) return 'All observed snapshots · Aggregate graph'
@@ -273,7 +283,7 @@ const emptyText = computed(function () {
           <i
             class="legend-line"
             :class="{ predicted: showPrediction }"
-            :style="{ color: graphEdgeColor }"
+            :style="{ color: edgeColor }"
           ></i>
           {{ showPrediction ? 'Edge Probability' : 'Observed Edges' }}
         </span>

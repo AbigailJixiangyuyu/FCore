@@ -142,7 +142,7 @@ demo/
 | 图结构 | `GraphPanel.vue` 选择展示范围，`graph/scene.js` 组装场景，`useGraphCanvas.js` 管交互与销毁，`graph/sigmaRenderer.js`、`graph/labels.js` 分别管 Sigma 和标签。 |
 | 异常、时间证据、未来预测 | 前端在 `composables/workbench/` 下各有请求模块，后端分别由 `services/anomalies.py`、`services/evidence.py`、`services/future_community.py` 处理。未来社区复用 `services/link_prediction.py` 的模型评分。 |
 
-后端路由按请求创建 `AnalysisScope`，统一核对数据版本和观察截止，并生成响应元数据。`services/structures.py` 组装结构及其指纹，`services/selection.py` 按原条件复核结构；时间证据和预测共用这条路径。旧份额接口在 `services/legacy_affinity.py`。
+后端路由按请求创建 `AnalysisScope`，读取所选时间粒度下的最新数据并核对观察截止，并生成响应元数据。`services/structures.py` 组装结构及其指纹，`services/selection.py` 按原条件复核结构；时间证据和预测共用这条路径。旧份额接口在 `services/legacy_affinity.py`。
 
 - **新增历史算法**：在 `algorithms/patterns/` 写纯算法，在请求 schema 和 `services/patterns.py` 接入参数、调用与证据映射，在 `config/query-defaults.json` 配置两个数据集的默认值，再补 `HistoryControls.vue` 表单及 Store 草稿校验。
 - **新增数据集**：在 01 的「数据集新增」上传一个 `u,v,t` CSV，导入后自动切换。后端 `services/dataset_import.py` 校验与划分快照。 [上传格式](data/README.md#从工作台新增)
@@ -154,12 +154,12 @@ demo/
 | --- | --- | --- |
 | GET | `/api/health` | `status`、`service`、`version` |
 | GET | `/api/capabilities` | 实际计算标记 `ready`；演示模块标记 `demo`；没有数据时标记 `unavailable` |
-| GET | `/api/datasets` | 读取本地数据集清单，附带版本、时间戳单位、快照粒度和合成数据标识 |
+| GET | `/api/datasets` | 读取本地数据集清单，附带观察截止、时间戳单位、快照粒度和合成数据标识 |
 | POST | `/api/datasets/import` | 通过表单字段 `file` 上传单个 `u,v,t` CSV，返回新数据集清单摘要 |
 | POST | `/api/datasets/{id}/snapshots` | **Data Updates** 上传一张 `u,v` 静态图作为下一快照。当前页面可连续追加，刷新恢复原数据。[格式与示例](data/README.md#演示中追加一片) |
 | GET | `/api/datasets/{id}/snapshots` | 13 个位置的时间元信息，观察截止 S12 |
-| GET | `/api/datasets/{id}/snapshots/{sid}` | S01—S12 的完整快照；需要 `dataset_version` 参数；S13 返回 404 |
-| GET | `/api/datasets/{id}/aggregate` | S01—S11 的包含两端区间聚合图；需要起止快照和数据版本 |
+| GET | `/api/datasets/{id}/snapshots/{sid}` | S01—S12 的完整快照；S13 返回 404 |
+| GET | `/api/datasets/{id}/aggregate` | S01—S11 的包含两端区间聚合图；按起止快照和所选时间粒度聚合 |
 | POST | `/api/queries/local-core` | 在 S12 执行并行核分解，或用 TCCS 查询截至 S12 的回溯窗口。返回包含 `q` 的 k-core 连通分量 |
 | POST | `/api/queries/max-core` | 传入 `algorithm="pkmc"` 查询 S12 的完整最高阶核 |
 | POST | `/api/queries/density` | 原型候选范围内的密度筛选，`demo_heuristic` |
@@ -172,13 +172,13 @@ demo/
 | POST | `/api/affinity/predict` | 已弃用的旧示例份额接口，页面不调用 |
 | POST | `/api/affinity/observed` | 保留的后端接口，统计 S13 实际交易次数份额；页面不调用 |
 
-计算请求携带 `dataset_id`、`dataset_version`、`observed_until` 及相应参数。接入流程、结构传递和错误状态见 [接口接入说明](backend/API_INTEGRATION.md)，完整字段定义可查 `/docs`。结果包含 `request_id`、`result_kind`、`method`、`elapsed_ms`。SLADE 和 Zebra 返回实际 `model_version`，无模型模块为 null。Top-10 是展示范围，不表示这些账户已被判定异常。
+计算请求按 `dataset_id` 读取最新数据。`granularity` 和 `observed_until` 可指定时间粒度并校验观察截止。接入流程、结构传递和错误状态见 [接口接入说明](backend/API_INTEGRATION.md)，完整字段定义可查 `/docs`。结果包含 `request_id`、`result_kind`、`method`、`elapsed_ms`。SLADE 和 Zebra 返回实际 `model_version`，无模型模块为 null。Top-10 是展示范围，不表示这些账户已被判定异常。
 
 页面优先选择 `ethereum-eth`。S12 初始展示 89 个地址，点击 **Run Query** 执行 `q=E025, k=2` 的查询，结果含 27 个地址、50 条内部边。切换到 EmailDept3 时恢复该数据集的 `q=49, k=7`，合成样例使用 `q=a-001`。前端与 API 共用各数据集的默认值。[查询配置](config/README.md)
 
 ## Email Dept3 真实数据准备
 
-已将 SNAP 官方 Dept3 邮件子网转换为标准快照数据，路径为 `data/email-eu-core-dept3/`，ID 为 `email-eu-core-dept3`。v2 截取长空白之前的连续活跃前段，保留 89 个节点和 12,099 条交互，包括重复记录。原始归档完整保留 12,216 条。接口的有效版本为 `email-eu-core-dept3-v2-430dde7de92f-undirected-v1`，S12 显示 320 条无向边并累计 1,208 次交互。
+已将 SNAP 官方 Dept3 邮件子网转换为标准快照数据，路径为 `data/email-eu-core-dept3/`，ID 为 `email-eu-core-dept3`。数据包截取长空白之前的连续活跃前段，保留 89 个节点和 12,099 条交互，包括重复记录。原始归档完整保留 12,216 条。原始时间粒度下，S12 显示 320 条无向边并累计 1,208 次交互。
 
 在 `demo/` 下重建：
 
@@ -188,11 +188,11 @@ uv run --directory backend python -m scripts.import_email_dept3
 
 输入归档为 `data/raw/email-Eu-core-temporal-Dept3.txt.gz`，输出为 S01—S13 的 `u,v,t` CSV 与节点、快照及来源配置。固定保留 `0 ≤ t < 45,310,384`，边界依据一次约 273 天的无交互间隔确定。保留前段重新等宽分成 13 片，每片 58,091 分钟（约 40.34 天），全部非空；历史／当前／后续观测分别有 9,525／1,208／1,366 条记录。数据来源只有相对秒，`timestamp_basis=relative`；时间戳及内部时间间隔不变，ISO 的 1970 日期仅为技术编码。重建后重启后端清除文件缓存。详细口径见 [数据包说明](data/email-eu-core-dept3/README.md)。
 
-周期默认 `account="49", k=4, epsilon=1`，返回 35 人。持久默认 `account="49", k=3`，返回 76 人，在 S01—S06 形成，稳定至 S10，共 4 个快照。爆发默认 `l=3, delta=5.60`，返回 45 人。S12 局部 core 默认 k=7，返回 30 人。密度默认 1，返回 6 个三人结构。固定账户和爆发长度时，局部 k=8、持久 k=16 或爆发 δ=6.67 均无结果。数据版本指纹包含来源与截断、分片规则，旧 v1 请求返回 409。SLADE 已使用该 v2 历史数据独立训练并启用，异常检测不复用合成模型。Dept3 的未来模块使用独立训练的 Zebra 模型。
+周期默认 `account="49", k=4, epsilon=1`，返回 35 人。持久默认 `account="49", k=3`，返回 76 人，在 S01—S06 形成，稳定至 S10，共 4 个快照。爆发默认 `l=3, delta=5.60`，返回 45 人。S12 局部 core 默认 k=7，返回 30 人。密度默认 1，返回 6 个三人结构。固定账户和爆发长度时，局部 k=8、持久 k=16 或爆发 δ=6.67 均无结果。SLADE 已使用该历史数据独立训练并启用，异常检测不复用合成模型。Dept3 的未来模块使用独立训练的 Zebra 模型。
 
 ## 合成样例与演示流程
 
-样例数据随源码提供，存放于 `data/synthetic-small/`。固定种子 `20261116`，接口版本 `synthetic-small-v3-undirected-v1`。逐快照原始文件为 `S01.csv`—`S13.csv`，表头为 `u,v,t`。`u` 和 `v` 为无向连接的两端，`t` 为 Unix 秒时间戳。节点和快照配置独立保存为 JSON，重复交互按行保留。字段与数据组织见 [图数据结构](data/README.md) 及 [样例说明](data/synthetic-small/README.md)。
+样例数据随源码提供，存放于 `data/synthetic-small/`。固定种子 `20261116`。逐快照原始文件为 `S01.csv`—`S13.csv`，表头为 `u,v,t`。`u` 和 `v` 为无向连接的两端，`t` 为 Unix 秒时间戳。节点和快照配置独立保存为 JSON，重复交互按行保留。字段与数据组织见 [图数据结构](data/README.md) 及 [样例说明](data/synthetic-small/README.md)。
 
 需要重新生成时执行：
 
@@ -211,7 +211,7 @@ uv run --directory backend python -m scripts.generate_sample
 
 01 的历史刻度可单击查看单个快照。拖动选区两端调整范围，拖动中间平移，从空白轨道拖出新区间。拖动时在 01 预览，松手后更新 03 图结构和 05 的时间选区。02 保存各算法的挖掘范围并在提交时应用。结构参考统计取所提交区间的终点，逐快照证据覆盖本次挖掘范围。
 
-当前搜索默认采用 SIGMOD 2025 作者的并行核分解实现。每个数据版本首次查询 S12 时计算核数，后续修改 `q` 或 `k` 时直接从缓存图提取连通分量。EmailDept3 的默认 `q=49, k=7` 返回 30 个账户、145 条内部无向边。TCCS 用 Python 在线计算，选择 S10—S12 时，同样参数返回 52 个账户。03 展示对应的窗口图，05 标出查询窗口并继续逐快照统计。
+当前搜索默认采用 SIGMOD 2025 作者的并行核分解实现。每份数据首次查询 S12 时计算核数，后续修改 `q` 或 `k` 时直接从缓存图提取连通分量。EmailDept3 的默认 `q=49, k=7` 返回 30 个账户、145 条内部无向边。TCCS 用 Python 在线计算，选择 S10—S12 时，同样参数返回 52 个账户。03 展示对应的窗口图，05 标出查询窗口并继续逐快照统计。
 
 PKMC 用 Python 同步执行邻居 h 指数更新。根据定理 1，当相邻两轮的最高估计值和达到该值的成员集合都相同时即可提取最高阶核。EmailDept3 的 S12 得到 30 个账户和 145 条内部无向边的 7-core。合成样例得到 5 个账户和 10 条内部无向边的 4-core。见 [ICDE 2023 论文的算法 2](https://chenhao-ma.github.io/papers/ICDE23dsd.pdf)。
 
@@ -227,7 +227,7 @@ v3 精简记录字段并改为 CSV，保留 v2 全部逐笔端点、时间和次
 
 ## 开发约定与后续接入
 
-1. **前端状态。** Pinia 保存历史起点、时间终点、参数草稿、已提交条件、结果选择和未来显示状态；TanStack Vue Query 按数据版本、快照或起止区间、成员范围管理接口结果，不在 Store 重复保存响应。
+1. **前端状态。** Pinia 保存历史起点、时间终点、参数草稿、已提交条件、结果选择和未来显示状态；TanStack Vue Query 按数据集、时间粒度、观测截止和查询范围管理接口结果，不在 Store 重复保存响应。
 2. **接口分层。** 路由校验并返回数据，`services` 组织流程，`repositories` 读取文件，`algorithms` 保存算法实现及原生适配器。训练脚本与在线服务复用算法模块。
 3. **数据路径。** 使用 `app/core/config.py` 中的 `Settings` 获取 `data_dir`、`models_dir`、`exports_dir`，不依赖命令执行时的工作目录。
 4. **算法分层。** Core 入口在 `algorithms/core/queries.py`；历史纯函数位于 `algorithms/patterns/`，公共输入输出位于 `common.py`，数据适配位于 `app/services/patterns.py`；SLADE 位于 `algorithms/anomaly`，服务适配位于 `app/services/anomalies.py`；Zebra 位于 `algorithms/link_prediction`，服务适配位于 `app/services/link_prediction.py`；旧份额适配器仅用于兼容。模块不依赖 HTTP 或本地路径，Web 与离线脚本可共同调用。已复用 GPU PyTorch 并安装 NumPy，未安装 pandas、PyArrow 或 PyG。

@@ -81,13 +81,13 @@ def upload_dataset(request: Request, files: Annotated[list[UploadFile], File(ali
 
 @router.post("/datasets/{dataset_id}/snapshots", response_model=SnapshotAppendResult, status_code=201)
 def append_snapshot(dataset_id: str, request: Request, page: PageId,
-                    dataset_version: Annotated[str, Form()], observed_until: Annotated[str, Form()],
+                    observed_until: Annotated[str, Form()],
                     operation_id: Annotated[UUID, Form()], files: Annotated[list[UploadFile], File(alias="file")]):
     if len(files) != 1:
         raise HTTPException(422, "Choose one static graph CSV.")
     file = files[0]
     return request.app.state.snapshot_sessions.append(
-        page, dataset_id, dataset_version, observed_until, operation_id, file.filename or "", file.file.read()
+        page, dataset_id, observed_until, operation_id, file.filename or "", file.file.read()
     )
 
 

@@ -1,4 +1,4 @@
-import { matchesContext } from '../api/analysis.js'
+import { matchesContext, requestContext } from '../api/analysis.js'
 import { predictionAlgorithms, structureAlgorithm } from './algorithms.js'
 
 export const reportStages = { history: 'History', current: 'Current', future: 'Future' }
@@ -16,7 +16,7 @@ export function structureEvidence(context, structure, riskModelVersion = null) {
   if (!matchesContext(structure, context)) return null
   const { origin, method, parameters, snapshot_id, structure_id, membership_hash } = structure
   const name = structureAlgorithm(structure)?.name ?? structure.label ?? method
-  const reference = { ...context, origin, method, parameters: { ...parameters }, snapshot_id, structure_id, membership_hash }
+  const reference = { ...requestContext(context), origin, method, parameters: { ...parameters }, snapshot_id, structure_id, membership_hash }
   if (origin === 'pattern') {
     const e = structure.evidence
     const analysis = e.analysis_snapshot_ids
@@ -34,6 +34,6 @@ export function forecastEvidence(context, forecast, parameters) {
   return {
     method: predictionAlgorithms[model]?.name ?? model,
     window: target_snapshot,
-    reference: { ...context, account, k, model, threshold, horizon: parameters.horizon, model_version, target_snapshot, result_fingerprint },
+    reference: { ...requestContext(context), account, k, model, threshold, horizon: parameters.horizon, model_version, target_snapshot, result_fingerprint },
   }
 }

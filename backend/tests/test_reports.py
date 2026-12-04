@@ -26,7 +26,7 @@ def submitted_report(app_with_test_core, monkeypatch):
     application = app_with_test_core(Settings())
     client = TestClient(application)
     dataset = next(d for d in client.get("/api/datasets").json()["datasets"] if d["dataset_id"] == "email-eu-core-dept3")
-    ctx = {k: dataset[k] for k in ("dataset_id", "dataset_version", "observed_until")}
+    ctx = {k: dataset[k] for k in ("dataset_id", "granularity", "observed_until")}
     def query(path, **parameters):
         response = client.post("/api/" + path, json={**ctx, **parameters})
         assert response.status_code == 200, response.text
@@ -118,7 +118,7 @@ def test_report_verifies_submitted_results_before_one_provider_call(submitted_re
         )
 
     application.state.report_client = ReportClient("https://provider.invalid", "test", "deepseek-flash", httpx.MockTransport(completion))
-    for stage, field in (("future", "result_fingerprint"), ("history", "membership_hash"), ("current", "risk_model_version"), ("future", "dataset_version")):
+    for stage, field in (("future", "result_fingerprint"), ("history", "membership_hash"), ("current", "risk_model_version"), ("future", "dataset_id")):
         stale = deepcopy(body)
         stale[stage][field] = "changed"
         response = client.post("/api/reports/generate", json=stale)
@@ -276,7 +276,7 @@ def test_first_message_supplies_the_analysts_request_with_verified_evidence(subm
     application, body, forecast, _, _ = submitted_report
     client = TestClient(application)
     supplied = []
-    context = {key: body[key] for key in ("dataset_id", "dataset_version", "observed_until")}
+    context = {key: body[key] for key in ("dataset_id", "granularity", "observed_until")}
     selected = client.post("/api/queries/local-core", json={
         **context, "algorithm": "tccs", "account": "14", "k": 7, "start_snapshot_id": "S10",
     }).json()["structures"][0]

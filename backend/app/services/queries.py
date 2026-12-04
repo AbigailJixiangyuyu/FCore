@@ -38,7 +38,7 @@ def query_structures(
 
     numbers = None
     if local_query and not use_tccs:
-        index = parallel_core.index(scope.repository, scope.context, local_query.account)
+        index = parallel_core.index(scope.repository, scope.manifest, local_query.account)
         frame, graph, numbers = index.frame, index.graph, index.numbers
         snapshot_ids = [end.snapshot_id]
     else:

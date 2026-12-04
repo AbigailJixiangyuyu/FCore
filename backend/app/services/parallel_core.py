@@ -1,4 +1,4 @@
-"""Cache one S12 decomposition per dataset version for queries and revalidation."""
+"""Cache the decomposition of the current observed graph for queries and revalidation."""
 
 from collections import OrderedDict
 from collections.abc import Callable
@@ -10,7 +10,7 @@ from fastapi import HTTPException
 
 from algorithms.core.parallel import ParallelCoreError, decompose, is_built
 from app.repositories.datasets import DatasetRepository
-from app.schemas.analysis import AnalysisContext, SnapshotData
+from app.schemas.analysis import DatasetManifest, SnapshotData
 from app.services.statistics import graph_of
 
 CoreSolver = Callable[[dict[str, set[str]]], dict[str, int]]
@@ -28,28 +28,28 @@ class ParallelCoreCache:
         self.binary = binary
         self._solver = solver
         self._lock = Lock()
-        self._entries: OrderedDict[tuple[str, str, str], IndexedCore] = OrderedDict()
+        self._entries: OrderedDict[tuple, IndexedCore] = OrderedDict()
 
     @property
     def ready(self) -> bool:
         return self._solver is not None or is_built(self.binary)
 
     def index(
-        self, repository: DatasetRepository, context: AnalysisContext, account: str
+        self, repository: DatasetRepository, manifest: DatasetManifest, account: str
     ) -> IndexedCore:
-        key = (context.dataset_id, context.dataset_version, context.observed_until)
+        key = repository.snapshot_cache_key(manifest.dataset_id, (manifest.observed_until,))
         with self._lock:
             if key in self._entries:
                 index = self._entries[key]
                 if account not in index.graph:
-                    raise HTTPException(422, f"The query node is not in {context.observed_until}.")
+                    raise HTTPException(422, f"The query node is not in {manifest.observed_until}.")
                 self._entries.move_to_end(key)
                 return index
 
-            frame = repository.snapshot(context.dataset_id, context.observed_until)
+            frame = repository.snapshot(manifest.dataset_id, manifest.observed_until)
             graph = graph_of(frame)
             if account not in graph:
-                raise HTTPException(422, f"The query node is not in {context.observed_until}.")
+                raise HTTPException(422, f"The query node is not in {manifest.observed_until}.")
             try:
                 numbers = (
                     self._solver(graph) if self._solver is not None

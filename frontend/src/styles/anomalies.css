@@ -23,7 +23,7 @@
   border: 1px solid #e5ebf3;
   border-radius: 4px;
   background: white;
-  color: #20334b;
+  color: var(--paper-text, #20334b);
 }
 .result-item.active {
   border-color: #8da8ec;
@@ -45,7 +45,7 @@
 }
 
 .result-rank {
-  color: #8b9db5;
+  color: var(--paper-text, #8b9db5);
   font-variant-numeric: tabular-nums;
 }
 .compact-results {
@@ -123,5 +123,5 @@
 }
 .score-card strong span {
   font-weight: 400;
-  color: #ac998b;
+  color: var(--paper-text, #ac998b);
 }

@@ -3,7 +3,6 @@
 import argparse
 import bz2
 import hashlib
-import json
 from collections import defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
@@ -101,9 +100,8 @@ def dataset_files(directory: Path) -> dict:
         "address_by_id": {key: address for address, key in ids.items()},
         "events_per_snapshot": {meta.snapshot_id: len(rows) for meta, rows in zip(snapshots, windows)},
     }
-    identity = json.dumps([provenance, windows], sort_keys=True, separators=(",", ":")).encode()
     manifest = DatasetManifest(
-        dataset_id=DATASET_ID, dataset_version=f"{DATASET_ID}-v1-{hashlib.sha256(identity).hexdigest()[:12]}",
+        dataset_id=DATASET_ID,
         name="Ethereum", synthetic=False, seed=0, snapshot_minutes=WEEK // 60,
         observed_until="S12", snapshots=snapshots,
     )
@@ -121,7 +119,7 @@ def main():
     args = parser.parse_args()
     files = dataset_files(args.source_dir)
     write_dataset(data / DATASET_ID, files, indent=2)
-    print(files["manifest.json"]["dataset_version"], files["provenance.json"]["events_per_snapshot"])
+    print(DATASET_ID, files["provenance.json"]["events_per_snapshot"])
 
 
 if __name__ == "__main__":

@@ -13,7 +13,7 @@ HISTORY = [f"S{index:02d}" for index in range(1, 12)]
 def dept3(app_with_test_core):
     settings = Settings()
     _, manifest = DatasetRepository(settings.data_dir).locate(DATASET)
-    context = {"dataset_id": DATASET, "dataset_version": manifest.dataset_version}
+    context = {"dataset_id": DATASET, "granularity": manifest.granularity}
     with TestClient(app_with_test_core(settings)) as client:
         yield client, context
 
@@ -239,7 +239,7 @@ def test_temporal_cores_with_same_members_and_end_keep_distinct_ids(dept3):
                  if item["dataset_id"] == "synthetic-small")
     response = client.post("/api/patterns/mine", json={
         "dataset_id": entry["dataset_id"],
-        "dataset_version": entry["dataset_version"],
+        "granularity": entry["granularity"],
         "pattern": "temporal_core",
         "start_snapshot_id": "S01",
         "end_snapshot_id": "S11",
@@ -365,7 +365,7 @@ def test_pkmc_s12_lookup_and_structure_replay(
     client, _ = dept3
     settings = Settings()
     _, manifest = DatasetRepository(settings.data_dir).locate(dataset_id)
-    context = {"dataset_id": dataset_id, "dataset_version": manifest.dataset_version}
+    context = {"dataset_id": dataset_id, "granularity": manifest.granularity}
     frame = client.get(f"/api/datasets/{dataset_id}/snapshots/S12", params=context).json()
     expected_members = sorted(
         node for node, number in frame["core_numbers"].items() if number == order

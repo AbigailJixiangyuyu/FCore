@@ -30,9 +30,24 @@ function chartTheme() {
 function renderOption(option) {
   if (!chart) return
   const settings = { ...option }
+  if (viewLayout.value === 'paper') {
+    const color = getComputedStyle(container.value).getPropertyValue('--paper-text').trim()
+    for (const key of ['xAxis', 'yAxis']) {
+      const axis = option[key]
+      if (axis) settings[key] = {
+        ...axis,
+        axisLabel: { ...axis.axisLabel, color },
+        nameTextStyle: { ...axis.nameTextStyle, color },
+      }
+    }
+    settings.tooltip = { ...option.tooltip, textStyle: { ...option.tooltip?.textStyle, color } }
+    settings.series = option.series.map(series => series.label
+      ? { ...series, label: { ...series.label, color } }
+      : series)
+  }
   if (typeof option.tooltip?.formatter === 'function') {
     settings.tooltip = {
-      ...option.tooltip,
+      ...settings.tooltip,
       formatter(...args) {
         const text = option.tooltip.formatter(...args)
         if (typeof text !== 'string' || !text) return text
@@ -69,7 +84,11 @@ onMounted(async function () {
     failure.value = `Could not load chart. ${error.message}`
   }
 })
-watch(viewLayout, () => chart?.setTheme(chartTheme()), { flush: 'post' })
+watch(viewLayout, () => {
+  if (!chart) return
+  chart.setTheme(chartTheme())
+  renderOption(props.option)
+}, { flush: 'post' })
 watch(
   function () {
     return props.option

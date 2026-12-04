@@ -12,7 +12,7 @@ TRIANGLE = "\ufeffu,v\r\n001,002\r\n002,001\r\n002,003\r\n003,001\r\n004,004\r\n
 
 
 def context(catalog):
-    return {key: catalog[key] for key in ("dataset_id", "dataset_version", "observed_until")}
+    return {key: catalog[key] for key in ("dataset_id", "observed_until")}
 
 
 def upload(client, page, catalog, csv, operation=None):
@@ -37,7 +37,7 @@ def test_static_update_advances_current_then_history_and_isolates_pages(app_with
         assert (result["node_count"], result["edge_count"], result["next_snapshot_id"]) == (4, 3, "S14")
         current = context(result["dataset"])
         assert current["observed_until"] == "S13"
-        frame = client.get(f"{URL}/S13", headers=page, params={"dataset_version": current["dataset_version"]}).json()
+        frame = client.get(f"{URL}/S13", headers=page).json()
         assert frame["core_numbers"] == {"001": 2, "002": 2, "003": 2, "004": 0}
         assert frame["stats"]["transaction_count"] is None
         assert all(edge["transaction_count"] is None for edge in frame["edges"])
@@ -85,6 +85,22 @@ def test_static_update_advances_current_then_history_and_isolates_pages(app_with
         assert client.get(URL, headers={"X-FCore-Session": str(uuid4())}).json() == original
         assert client.delete("/api/demo-session", headers=page).status_code == 204
         assert client.get(URL, headers=page).json() == original
+
+
+def test_core_index_uses_each_pages_graph_at_the_same_cutoff(app_with_test_core):
+    with TestClient(app_with_test_core(Settings())) as client:
+        base = client.get(URL).json()
+        pages = [{"X-FCore-Session": str(uuid4())} for _ in range(2)]
+        groups = [["query", "x1", "x2"], ["query", "y1", "y2"]]
+        for page, (q, a, b) in zip(pages, groups):
+            graph = f"u,v\n{q},{a}\n{a},{b}\n{b},{q}\n"
+            assert upload(client, page, base, graph).status_code == 201
+        for page, members in zip(pages, groups):
+            query = {"dataset_id": base["dataset_id"], "algorithm": "parallel", "account": "query", "k": 2}
+            result = client.post("/api/queries/local-core", headers=page, json=query)
+            assert result.status_code == 200, result.text
+            assert result.json()["observed_until"] == "S13"
+            assert result.json()["structures"][0]["members"] == members
 
 
 def test_append_validation_retry_and_simultaneous_updates(app_with_test_core):

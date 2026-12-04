@@ -2,7 +2,7 @@
   --ui-font-size: 15px;
   --ui-font-family: 'Microsoft YaHei', 'PingFang SC', system-ui, sans-serif;
   font-family: var(--ui-font-family);
-  color: #20334b;
+  color: var(--paper-text, #20334b);
   background: #f5f7fa;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
@@ -93,7 +93,7 @@ p.helper {
   padding: 4px 7px;
   border: 1px solid #e7edf5;
   border-radius: 4px;
-  color: #6f84a0;
+  color: var(--paper-text, #6f84a0);
   background: #f8fafd;
   white-space: nowrap;
 }

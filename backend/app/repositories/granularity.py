@@ -22,13 +22,6 @@ def view_repository(source, dataset_id, granularity=None):
     return GranularityRepository(source, base, granularity)
 
 
-def for_version(source, dataset_id, version):
-    for granularity in MINUTES:
-        if version.endswith(f":{granularity}"):
-            return view_repository(source, dataset_id, granularity)
-    return source
-
-
 def model_directory(root, manifest):
     return root if manifest.granularity == "original" else root / "granularity" / manifest.granularity
 
@@ -62,7 +55,6 @@ class GranularityRepository(DatasetRepository):
         self.manifest = base.model_copy(update={
             "snapshots": snapshots, "observed_until": snapshots[-2].snapshot_id,
             "snapshot_minutes": MINUTES[granularity], "granularity": granularity,
-            "dataset_version": f"{base.dataset_version}:{granularity}",
         })
         self._source_frames = {}
         self._frames = {}
@@ -78,6 +70,14 @@ class GranularityRepository(DatasetRepository):
     @cached_property
     def observed(self):
         return {m.snapshot_id: m for m in self.manifest.snapshots if m.kind != "future"}
+
+    def snapshot_cache_key(self, dataset_id, snapshot_ids):
+        windows = tuple(self.observed[sid] for sid in snapshot_ids)
+        start = datetime.fromisoformat(windows[0].starts_at)
+        end = datetime.fromisoformat(windows[-1].ends_at)
+        sources = tuple(sid for left, right, sid in self.source_windows if left < end and right > start)
+        return (self.source.snapshot_cache_key(dataset_id, sources), self.manifest.granularity,
+                snapshot_ids, start, end)
 
     def snapshot(self, dataset_id, snapshot_id):
         meta = self.observed.get(snapshot_id)

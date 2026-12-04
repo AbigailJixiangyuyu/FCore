@@ -35,7 +35,6 @@ def prepare_training(repository, manifest):
     )
     metadata = {
         "dataset_id": manifest.dataset_id,
-        "dataset_version": manifest.dataset_version,
         "snapshot_ids": [meta.snapshot_id for meta in metas],
         "origin_time": origin,
         "starts_at": metas[0].starts_at,

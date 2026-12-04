@@ -1,4 +1,3 @@
-import json
 from concurrent.futures import ThreadPoolExecutor
 from threading import Barrier
 
@@ -8,13 +7,12 @@ from fastapi.testclient import TestClient
 from algorithms.core.parallel import METHOD, ParallelCoreError, decompose, is_built
 from algorithms.core.queries import core_numbers
 from app.core.config import Settings
-from app.core.interactions import undirected_dataset_version
 from app.main import create_app
 from app.repositories.datasets import DatasetRepository
 from app.services.statistics import graph_of
-from scripts.generate_sample import DATASET_VERSION, generate_dataset
+from scripts.generate_sample import generate_dataset
 
-CONTEXT = {"dataset_id": "synthetic-small", "dataset_version": DATASET_VERSION}
+CONTEXT = {"dataset_id": "synthetic-small"}
 QUERY = "/api/queries/local-core"
 SNAPSHOT = "/api/datasets/synthetic-small/snapshots/S12"
 
@@ -25,7 +23,7 @@ def settings(tmp_path):
     return Settings(project_root=tmp_path)
 
 
-def test_concurrent_queries_and_revalidation_share_per_version_decomposition(
+def test_concurrent_queries_reuse_the_index_until_the_graph_changes(
     settings, monkeypatch
 ):
     calls = []
@@ -73,15 +71,14 @@ def test_concurrent_queries_and_revalidation_share_per_version_decomposition(
         assert evidence.json()["series"][0]["membership_hash"] == selected["membership_hash"]
         assert len(calls) == 1 and "S13" not in reads
 
-        path = settings.data_dir / CONTEXT["dataset_id"] / "manifest.json"
-        manifest = json.loads(path.read_text(encoding="utf-8"))
-        manifest["dataset_version"] = "synthetic-small-test-version"
-        path.write_text(json.dumps(manifest), encoding="utf-8")
-        assert client.post(QUERY, json=CONTEXT).status_code == 409
-        changed = client.post(
-            QUERY, json={**CONTEXT, "dataset_version": undirected_dataset_version(manifest["dataset_version"])}
-        )
-        assert changed.status_code == 200 and len(calls) == 2
+        # Replace the current graph at the same cutoff. The same request must see the new graph.
+        path = settings.data_dir / CONTEXT["dataset_id"] / "S12.csv"
+        path.write_text("u,v,t\n", encoding="utf-8")
+        changed = client.post(QUERY, json=CONTEXT)
+        assert changed.status_code == 200 and not changed.json()["structures"]
+        assert len(calls) == 2
+        stale = client.post("/api/evidence/series", json={**CONTEXT, "structures": [selected]})
+        assert stale.status_code == 422
 
 
 def test_missing_engine_still_allows_snapshot_viewing_and_account_validation(settings):

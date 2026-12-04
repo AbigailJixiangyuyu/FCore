@@ -22,7 +22,6 @@ export function appendSnapshot(dataset, file, operationId) {
   startDemoSession()
   const form = new FormData()
   form.append('file', file)
-  form.append('dataset_version', dataset.dataset_version)
   form.append('observed_until', dataset.observed_until)
   form.append('operation_id', operationId)
   return postForm(`/datasets/${encodeURIComponent(dataset.dataset_id)}/snapshots`, form)

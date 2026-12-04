@@ -30,7 +30,7 @@ const { zebra } = predictionAlgorithms
         id="forecast-target-input"
         :model-value="availableHorizons.includes(store.futureDraft.horizon) ? store.futureDraft.horizon : undefined"
         :disabled="!availableHorizons.length"
-        placeholder="Unavailable"
+        :placeholder="availableHorizons.length ? 'Select' : 'Unavailable'"
         @update:model-value="store.futureDraft.horizon = $event"
         aria-label="Target snapshot"
         size="small"
@@ -65,7 +65,7 @@ const { zebra } = predictionAlgorithms
       <output>{{ store.futureDraft.threshold.toFixed(2) }}</output>
     </div>
     <div class="control-actions">
-      <el-button @click="store.resetFutureDraft(); clearError()">Reset</el-button>
+      <el-button @click="store.resetAnalysis(); clearError()">Reset</el-button>
       <el-button
         native-type="submit"
         type="primary"

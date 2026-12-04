@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { matchesCommunityPrediction } from '../src/graph/prediction.js'
 
-const context = { dataset_id: 'test', dataset_version: 'v2', observed_until: 'S12' }
+const context = { dataset_id: 'test', granularity: 'weekly', observed_until: 'S12' }
 const parameters = { account: '49', k: 6, threshold: 0.5, horizon: 1 }
 const model = { id: 'zebra', model_version: 'zebra-1' }
 const result = {
@@ -13,7 +13,7 @@ const result = {
 test('future results match the submitted query, dataset, forecast target and model', function () {
   assert.equal(matchesCommunityPrediction(result, context, parameters, model), true)
   for (const key of [
-    'dataset_id', 'dataset_version', 'observed_until', 'account', 'k', 'threshold',
+    'dataset_id', 'granularity', 'observed_until', 'account', 'k', 'threshold',
     'model', 'model_version', 'target_snapshot',
   ]) {
     assert.equal(matchesCommunityPrediction({ ...result, [key]: 'old' }, context, parameters, model), false, key)

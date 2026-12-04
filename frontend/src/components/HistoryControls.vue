@@ -98,11 +98,11 @@ const requiredSnapshots = computed(function () {
         :max="1"
       />
     </div>
-    <p v-if="requiredSnapshots > store.historySearchLength" class="helper query-status">
+    <p v-if="store.historySearchLength && requiredSnapshots > store.historySearchLength" class="helper query-status">
       At least {{ requiredSnapshots }} snapshots required. The selected range has {{ store.historySearchLength }}.
     </p>
     <div class="control-actions">
-      <el-button @click="store.resetHistoryDraft(); clearError()">Reset</el-button>
+      <el-button @click="store.resetAnalysis(); clearError()">Reset</el-button>
       <el-button
         native-type="submit"
         type="primary"

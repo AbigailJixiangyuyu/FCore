@@ -8,12 +8,12 @@ from io import StringIO
 from pathlib import Path
 from threading import Lock
 from time import monotonic
-from uuid import UUID, uuid4
+from uuid import UUID
 
 from fastapi import HTTPException, Request
 
 from algorithms.core.queries import adjacency, core_numbers
-from app.core.interactions import undirected_dataset_version, undirected_pair
+from app.core.interactions import undirected_pair
 from app.repositories.datasets import DatasetRepository
 from app.schemas.analysis import DatasetManifest, SnapshotData
 from app.schemas.system import DatasetQueryDefaults, DatasetSummary, SnapshotAppendResult
@@ -44,7 +44,7 @@ def parse_static_graph(filename: str, content: bytes) -> tuple[list[str], list[t
     return sorted(nodes), sorted(edges)
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, eq=False)
 class Extension:
     manifest: DatasetManifest
     frames: dict[str, SnapshotData]
@@ -74,6 +74,13 @@ class SessionRepository(DatasetRepository):
             return extension.frames[snapshot_id]
         return super().snapshot(dataset_id, snapshot_id)
 
+    def snapshot_cache_key(self, dataset_id, snapshot_ids):
+        extension = self.extensions.get(dataset_id)
+        if not extension:
+            return super().snapshot_cache_key(dataset_id, snapshot_ids)
+        on_disk = tuple(sid for sid in snapshot_ids if sid not in extension.frames)
+        return super().snapshot_cache_key(dataset_id, on_disk), extension, snapshot_ids
+
     def accounts(self, dataset_id):
         accounts = super().accounts(dataset_id)
         extension = self.extensions.get(dataset_id)
@@ -102,7 +109,6 @@ def advance(manifest: DatasetManifest, account: str, k: int) -> DatasetManifest:
     })
     return manifest.model_copy(update={
         "observed_until": incoming.snapshot_id,
-        "dataset_version": undirected_dataset_version(f"{manifest.dataset_id}-demo-{uuid4().hex}"),
         "has_demo_updates": True,
         "query_defaults": DatasetQueryDefaults(
             current_account=account, current_k=min(k, 10000),
@@ -138,14 +144,14 @@ class SnapshotSessions:
         with self._lock:
             self._pages.pop(page, None)
 
-    def append(self, page: UUID, dataset_id: str, version: str, cutoff: str,
+    def append(self, page: UUID, dataset_id: str, cutoff: str,
                operation: UUID, filename: str, content: bytes) -> SnapshotAppendResult:
         nodes, edges = parse_static_graph(filename, content)
         _, base = DatasetRepository(self.data_dir).locate(dataset_id)
         graph = adjacency(nodes, edges)
         cores = core_numbers(graph)
         account = min(graph, key=lambda u: (-cores[u], -len(graph[u]), u), default="")
-        signature = (version, cutoff, sha256(content).digest())
+        signature = (cutoff, sha256(content).digest())
         key = (dataset_id, operation)
         with self._lock:
             # Reclaim closed pages missed by pagehide (e.g., a killed browser).
@@ -160,7 +166,7 @@ class SnapshotSessions:
                 if signature != receipt[0]:
                     raise HTTPException(409, "This upload ID was already used for a different request.")
                 return receipt[1]
-            if (version, cutoff) != (manifest.dataset_version, manifest.observed_until):
+            if cutoff != manifest.observed_until:
                 raise HTTPException(409, "The dataset changed. Reopen Data Updates and try again.")
             frame = SnapshotData(snapshot_id=manifest.snapshots[-1].snapshot_id,
                                  present_accounts=nodes, transactions=[], static_edges=edges)

@@ -7,11 +7,10 @@ from itertools import combinations
 from pathlib import Path
 
 from app.core.config import Settings
-from app.core.interactions import undirected_dataset_version, undirected_pair
+from app.core.interactions import undirected_pair
 from app.repositories.dataset_writer import write_dataset
 
 DATASET_ID = "synthetic-small"
-DATASET_VERSION = undirected_dataset_version("synthetic-small-v3")
 SEED = 20261116
 COLORS = ["#477be7", "#9670c7", "#36a194", "#c99c43"]
 
@@ -178,7 +177,6 @@ def generate_dataset(output_dir: Path) -> dict:
     start = datetime(2026, 1, 1, 10, tzinfo=timezone(timedelta(hours=8)))
     manifest = {
         "dataset_id": DATASET_ID,
-        "dataset_version": DATASET_VERSION,
         "name": "Synthetic Sample",
         "synthetic": True,
         "seed": SEED,

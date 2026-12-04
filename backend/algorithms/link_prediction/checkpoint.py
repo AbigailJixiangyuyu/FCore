@@ -88,9 +88,11 @@ class CheckpointStore:
             artifact = json.loads((directory / "manifest.json").read_text(encoding="utf-8"))
             if artifact["model_version"] != version or artifact["method"] != self.method:
                 raise ValueError(f"Invalid {self.name} manifest")
+            # The event fingerprint and window boundaries identify the actual training input.
+            artifact["metadata"].pop("dataset_version", None)
             if artifact["metadata"] != expected:
                 raise ModelConflict(
-                    f"The dataset version, interaction history, or snapshot configuration does not match the {self.name} model. Retrain the model."
+                    f"The interaction history or snapshot configuration does not match the {self.name} model. Retrain the model."
                 )
             calibration = artifact.get("probability_calibration")
             if calibration is not None:

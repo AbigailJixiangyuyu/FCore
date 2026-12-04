@@ -115,12 +115,17 @@ def load_artifact(
             or version != f"slade-{digest[:16]}"
         ):
             raise ValueError("Model file checksum verification failed.")
-        if manifest["training"] != expected_training:
-            raise ModelConflict("The dataset version or interaction history does not match the SLADE model. Retrain SLADE.")
+        training = manifest["training"]
+        training.pop("dataset_version", None)
+        if training != expected_training:
+            raise ModelConflict("The training data does not match the SLADE model. Retrain SLADE.")
         payload = torch.load(checkpoint, map_location="cpu", weights_only=True)
+        # Older weights embed a dataset label alongside the actual training inputs.
+        saved_training = payload["training"]
+        saved_training.pop("dataset_version", None)
         if (
             payload["method"] != METHOD
-            or payload["training"] != expected_training
+            or saved_training != training
             or payload["config"] != manifest["config"]
         ):
             raise ValueError("Model metadata does not match the weights.")

@@ -1,13 +1,17 @@
 import { matchesContext } from '../api/analysis.js'
 import { reportStages } from './reportEvidence.js'
 
-function storageKey({ dataset_id, dataset_version, observed_until }) {
-  return 'fcore:paper-report:v1:' + JSON.stringify([dataset_id, dataset_version, observed_until])
+// Uploaded snapshots exist only for the lifetime of the current page.
+const pageReports = new Map()
+
+function storageKey({ dataset_id, granularity, observed_until, observedEnd }) {
+  return 'fcore:paper-report:' + JSON.stringify([dataset_id, granularity, observed_until, observedEnd])
 }
 
 export function readPaperReport(context) {
   try {
-    const state = JSON.parse(window.localStorage.getItem(storageKey(context)))
+    const key = storageKey(context)
+    const state = JSON.parse(context.pageLocal ? pageReports.get(key) : window.localStorage.getItem(key))
     if (!state || !state.slots || typeof state.question !== 'string' || !Array.isArray(state.turns)) return null
     for (const [stage, slot] of Object.entries(state.slots)) {
       if (!Object.hasOwn(reportStages, stage) || !matchesContext(slot?.reference, context)) return null
@@ -35,7 +39,9 @@ export function readPaperReport(context) {
 
 export function writePaperReport(context, state) {
   try {
-    window.localStorage.setItem(storageKey(context), JSON.stringify(state))
+    const key = storageKey(context)
+    if (context.pageLocal) pageReports.set(key, JSON.stringify(state))
+    else window.localStorage.setItem(key, JSON.stringify(state))
   } catch {
     // The live conversation is still usable when browser storage is unavailable.
   }

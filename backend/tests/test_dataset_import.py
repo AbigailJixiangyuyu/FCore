@@ -1,3 +1,6 @@
+import json
+import shutil
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 
 from fastapi.testclient import TestClient
@@ -5,6 +8,7 @@ from fastapi.testclient import TestClient
 from app.core.config import Settings
 from app.main import create_app
 from app.repositories.datasets import DatasetRepository
+from app.services.dataset_import import import_dataset
 
 UPLOAD_URL = "/api/datasets/import"
 
@@ -32,10 +36,10 @@ def test_import_registers_sorted_interactions_and_preserves_the_observation_cuto
         assert upload(client, content).json() == dataset
         assert client.get("/api/datasets").json()["datasets"] == [dataset]
         dataset_id = dataset["dataset_id"]
+        assert dataset_id == "imported-交互样例"
         url = f"/api/datasets/{dataset_id}/snapshots"
         context = {
             "dataset_id": dataset_id,
-            "dataset_version": dataset["dataset_version"],
             "observed_until": "S12",
         }
         catalog = client.get(url).json()
@@ -85,6 +89,37 @@ def test_import_registers_sorted_interactions_and_preserves_the_observation_cuto
     ]
 
 
+def test_same_filename_with_different_graphs_does_not_overwrite_an_import(tmp_path):
+    with TestClient(create_app(Settings(project_root=tmp_path))) as client:
+        def import_pair(pair):
+            response = upload(client, f"u,v,t\n{pair},10\n", "Trades.csv")
+            assert response.status_code == 201, response.text
+            return response.json()["dataset_id"]
+
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            first, other, retry_first, retry_other = pool.map(import_pair, ["a,b", "c,d", "a,b", "c,d"])
+        assert (first, other) == (retry_first, retry_other)
+        assert {first, other} == {"imported-trades", "imported-trades-2"}
+        nodes = client.get(f"/api/datasets/{first}/snapshots/S12").json()["nodes"]
+        assert {node["id"] for node in nodes} == {"a", "b"}
+
+
+def test_reimport_reuses_a_previously_published_dataset_id(tmp_path):
+    content = b"u,v,t\na,b,10\n"
+    source = tmp_path / "source"
+    original = import_dataset(source, "Trades.csv", content)
+    saved_id = "imported-" + "9" * 24
+    package = tmp_path / "data" / saved_id
+    shutil.copytree(source / original.dataset_id, package)
+    manifest = {**original.model_dump(), "dataset_id": saved_id}
+    (package / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+    with TestClient(create_app(Settings(project_root=tmp_path))) as client:
+        response = upload(client, content, "Trades.csv")
+        assert response.status_code == 201, response.text
+        assert response.json()["dataset_id"] == saved_id
+        assert len(client.get("/api/datasets").json()["datasets"]) == 1
+
+
 def test_invalid_upload_reports_a_row_and_leaves_no_partial_dataset(tmp_path):
     with TestClient(create_app(Settings(project_root=tmp_path))) as client:
         cases = [
@@ -122,7 +157,7 @@ def test_short_upload_keeps_the_latest_interaction_in_s12(tmp_path):
         assert response.status_code == 201, response.json()
         dataset = response.json()
         assert dataset["query_defaults"]["history_account"] is None
-        context = {key: dataset[key] for key in ("dataset_id", "dataset_version", "observed_until")}
+        context = {key: dataset[key] for key in ("dataset_id", "observed_until")}
         response = client.post("/api/patterns/mine", json={**context, "pattern": "periodic", "account": "001", "k": 1})
         assert response.status_code == 200, response.json()
         assert response.json()["structures"] == []

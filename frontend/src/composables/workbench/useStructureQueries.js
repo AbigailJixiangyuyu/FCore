@@ -99,10 +99,10 @@ export function useStructureQueries(store, { context, ready }) {
     if (!structure) return
     if (store.historyResultWindow === 'submitted') {
       const { start_snapshot_id: start, end_snapshot_id: end } = structure.parameters
-      store.selectHistoryRange(snapshotIndex(start), snapshotIndex(end))
+      store.selectHistoryRange(snapshotIndex(start), snapshotIndex(end), { fromResult: true })
     } else if (store.historyResultWindow === 'tightest') {
       const { witness_start_snapshot_id: start, witness_end_snapshot_id: end } = structure.evidence
-      store.selectHistoryRange(snapshotIndex(start), snapshotIndex(end))
+      store.selectHistoryRange(snapshotIndex(start), snapshotIndex(end), { fromResult: true })
     }
     store.historySelection = membershipHash
   }

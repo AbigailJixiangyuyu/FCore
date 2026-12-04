@@ -19,7 +19,7 @@ const snapshots = computed(() => Array.from({ length: store.presentIndex }, (_, 
         :key="snapshot"
         :value="snapshot"
         :label="snapshot"
-        :disabled="snapshotIndex(snapshot) > snapshotIndex(store.historyDraft.end_snapshot_id)"
+        :disabled="!!store.historyDraft.end_snapshot_id && snapshotIndex(snapshot) > snapshotIndex(store.historyDraft.end_snapshot_id)"
       />
     </el-select>
     <span aria-hidden="true">–</span>

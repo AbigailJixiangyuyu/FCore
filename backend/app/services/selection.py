@@ -22,14 +22,10 @@ PATTERN_QUERY_ADAPTER = TypeAdapter(PatternQuery)
 def resolve_structure(
     scope: AnalysisScope, structure: Structure | StructureReference, parallel_core: ParallelCoreCache
 ) -> Structure:
-    if (
-        structure.dataset_id != scope.context.dataset_id
-        or structure.dataset_version != scope.context.dataset_version
-        or structure.observed_until != scope.context.observed_until
-    ):
+    if not scope.matches_evidence(structure):
         raise HTTPException(409, "The selected community does not match the current dataset context. Select it again.")
     base = scope.context.model_dump(
-        include={"dataset_id", "dataset_version", "observed_until"}
+        include={"dataset_id", "granularity", "observed_until"}
     )
     if base.keys() & structure.parameters.keys():
         raise HTTPException(422, "Community parameters cannot override the dataset context.")

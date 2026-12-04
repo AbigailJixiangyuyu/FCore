@@ -6,6 +6,7 @@ from fastapi import HTTPException
 
 from algorithms.patterns.common import PatternResult, TemporalSnapshots
 from algorithms.patterns.temporal_core import mine_temporal_cores
+from app.core.query_defaults import query_defaults
 from app.schemas.analysis import PatternQuery, SnapshotData
 from app.services.context import AnalysisScope
 from app.services.graphs import combine_snapshots, window_bounds
@@ -24,6 +25,13 @@ _PATTERN_DETAILS = {
 
 
 def mining_window(scope: AnalysisScope, request: PatternQuery, history_ids: tuple[str, ...]) -> list[str]:
+    if (request.pattern in ("historical_core", "temporal_core") and request.start_snapshot_id is None
+            and scope.manifest.granularity == "original"):
+        defaults = query_defaults(scope.manifest.dataset_id, request.pattern)
+        if defaults.get("start_snapshot_id") in history_ids and defaults.get("end_snapshot_id") in history_ids:
+            start = history_ids.index(defaults["start_snapshot_id"])
+            end = history_ids.index(defaults["end_snapshot_id"])
+            return list(history_ids[start:end + 1])
     if request.start_snapshot_id is not None and request.end_snapshot_id is not None:
         start, end = window_bounds(scope, request.start_snapshot_id, request.end_snapshot_id)
         if start.kind != "history" or end.kind != "history":
@@ -163,7 +171,7 @@ def find_patterns(scope: AnalysisScope, request: PatternQuery) -> dict:
 
     method, label, identifier, color_index = _PATTERN_DETAILS[request.pattern]
     parameters = request.model_dump(
-        exclude={"dataset_id", "dataset_version", "observed_until"}, exclude_none=True
+        exclude={"dataset_id", "granularity", "observed_until"}, exclude_none=True
     )
     if temporal_core:
         parameters.update(start_snapshot_id=snapshot_ids[0], end_snapshot_id=snapshot_ids[-1])

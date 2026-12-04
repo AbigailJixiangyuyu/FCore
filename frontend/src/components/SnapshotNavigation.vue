@@ -8,7 +8,7 @@ import DatasetImportDialog from './DatasetImportDialog.vue'
 import HistoryRangeSelector from './HistoryRangeSelector.vue'
 import QueryState from './QueryState.vue'
 
-const { store, system, dataset, catalog, granularity, ready, selectGranularity, selectDataset, selectTime } = useWorkbench()
+const { store, system, dataset, catalog, context, granularity, ready, selectGranularity, selectDataset, selectTime } = useWorkbench()
 const importOpen = ref(false)
 const appendMode = ref(false)
 const datasets = system.datasets
@@ -29,7 +29,7 @@ const snapshotInterval = computed(function () {
 })
 
 const granularityOptions = computed(() => {
-  const labels = { weekly: 'Weekly (7 days)', monthly: 'Monthly (30 days)' }
+  const labels = { weekly: 'Weekly', monthly: 'Monthly' }
   return (dataset.value?.granularities || []).map(key => ({
     key, label: labels[key] ?? `Original (${snapshotInterval.value})`,
   }))
@@ -87,7 +87,7 @@ function handleDatasetCommand(command) {
     </div>
     <QueryState v-if="granularity && !snapshots.length" :query="catalog" />
     <div v-else-if="snapshots.length" class="time-axis">
-      <HistoryRangeSelector v-if="history.length" :key="catalog.data.value.dataset_version" :snapshots="history" />
+      <HistoryRangeSelector v-if="history.length" :key="JSON.stringify(context)" :snapshots="history" />
       <span v-else class="helper">No historical snapshots at this granularity.</span>
       <button
         v-for="meta in stageStops"

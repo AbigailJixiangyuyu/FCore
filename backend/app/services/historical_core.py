@@ -16,7 +16,7 @@ _index_cache = OrderedDict()
 
 
 def _indexed_history(scope: AnalysisScope, snapshot_ids: tuple[str, ...]):
-    key = (scope.repository.data_dir, scope.context.dataset_id, scope.context.dataset_version, snapshot_ids)
+    key = scope.repository.snapshot_cache_key(scope.context.dataset_id, snapshot_ids)
     with _index_lock:
         if key not in _index_cache:
             frames, static_ids = [], set()

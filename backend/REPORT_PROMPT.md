@@ -4,7 +4,7 @@
 
 ## 首次发送
 
-后端复核已提交结果的数据集版本、观察截止、结构或预测指纹。第一条消息为英文系统提示词，第二条为 JSON，包含所选阶段的 `evidence`、成员归属 `membership_groups` 和可选首问 `initial_prompt`。模型按证据组合生成英文 Markdown，以一句话概括主要发现，再按时间顺序为每个已提交阶段写一条要点。每项引用对应的证据编号。页面流式显示正文。[消息与提示词原文](app/services/reports/messages.py)
+后端复核已提交结果的数据集、时间粒度、观察截止、结构或预测指纹。第一条消息为英文系统提示词，第二条为 JSON，包含所选阶段的 `evidence`、成员归属 `membership_groups` 和可选首问 `initial_prompt`。模型按证据组合生成英文 Markdown，以一句话概括主要发现，再按时间顺序为每个已提交阶段写一条要点。每项引用对应的证据编号。页面流式显示正文。[消息与提示词原文](app/services/reports/messages.py)
 
 | 提交组合 | 首份报告的重点 |
 | --- | --- |

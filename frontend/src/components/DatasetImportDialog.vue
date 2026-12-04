@@ -108,7 +108,7 @@ function clearFile() {
   border: 1px solid #dce4ef;
   border-radius: 4px;
   background: #f3f6fa;
-  color: #223755;
+  color: var(--paper-text, #223755);
   line-height: 1.5;
 }
 

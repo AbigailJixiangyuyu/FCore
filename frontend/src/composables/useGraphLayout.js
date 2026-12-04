@@ -46,7 +46,7 @@ export function useGraphLayout(referenceQuery, currentQuery, context, ready) {
         if (token !== generation) return
         const key = JSON.stringify([
           requestContext.dataset_id,
-          requestContext.dataset_version,
+          requestContext.granularity,
           LAYOUT_VERSION,
           fingerprint,
         ])

@@ -5,18 +5,17 @@
 ## 1. 请求顺序与时间边界
 
 1. 读取 `GET /api/health`、`GET /api/capabilities` 和 `GET /api/datasets`。
-2. 根据选定数据集读取 `GET /api/datasets/{id}/snapshots`。清单包含 S01—S13 的时间位置、版本和观察截止，但不包含 S13 的交易或份额。
+2. 根据选定数据集读取 `GET /api/datasets/{id}/snapshots`。清单包含 S01—S13 的时间位置、粒度和观察截止，但不包含 S13 的交易或份额。
 3. 历史读取区间聚合图；当前提交以 S12 为终点的结构查询，保存完整 `Structure`。单快照读取 S12 图，多快照使用查询返回的 `window_graph`。异常检测独立返回账户评分。
 4. 时间证据请求携带完整结构。未来查询独立提交 q、k 及预测步长，使用截至 S12 的观测预测目标快照。
 
 图布局另外复用聚合接口读取固定的 S01—S11，仅用于前端坐标生成。画布和 ForceAtlas2 都使用无向边。全图与社区视图按各自快照或区间的图数据过滤成员与实际连接。
 
-样例 ID 为 `synthetic-small`，观察截止为 `S12`。数据集列表返回带 `-undirected-v1` 的有效版本，前端使用此版本提交计算请求。
+样例 ID 为 `synthetic-small`，观察截止为 `S12`。接口始终读取该数据集在当前会话中的最新观测。`granularity` 可指定时间粒度，省略时使用快照清单的默认粒度。当前查询示例为 `{"dataset_id":"ethereum-eth"}`。
 
 ```json
 {
   "dataset_id": "synthetic-small",
-  "dataset_version": "synthetic-small-v3-undirected-v1",
   "observed_until": "S12"
 }
 ```
@@ -24,7 +23,7 @@
 `snapshot_id` 对当前查询表示固定终点 S12。快照读取示例为：
 
 ```text
-GET /api/datasets/synthetic-small/snapshots/S12?dataset_version=synthetic-small-v3-undirected-v1
+GET /api/datasets/synthetic-small/snapshots/S12
 ```
 
 普通快照接口读取至清单的 `observed_until`。原始数据集截止 S12，此时请求 S13 返回 404。
@@ -37,24 +36,24 @@ GET /api/datasets/synthetic-small/snapshots/S12?dataset_version=synthetic-small-
 
 ### 追加演示快照
 
-`POST /api/datasets/{dataset_id}/snapshots` 接收 `multipart/form-data`。上传字段为 `file`（单个 `u,v` CSV）、`dataset_version`、`observed_until` 和 `operation_id`（本次上传的 UUID）。通过请求头 `X-FCore-Session` 携带页面生成的随机 UUID。在同一页面后续的清单、图和分析请求中复用该头。
+`POST /api/datasets/{dataset_id}/snapshots` 接收 `multipart/form-data`。上传字段为 `file`（单个 `u,v` CSV）、`observed_until` 和 `operation_id`（本次上传的 UUID）。通过请求头 `X-FCore-Session` 携带页面生成的随机 UUID。在同一页面后续的清单、图和分析请求中复用该头。
 
-成功返回 201，`dataset` 包含新版本及观察截止，`next_snapshot_id`、`node_count`、`edge_count` 分别给出下一快照编号和本次图规模。原样重试同一次操作返回原回执。版本冲突或复用操作编号提交不同内容返回 409。CSV 格式错误返回 422 并给出行号。
+成功返回 201，`dataset` 包含新的观察截止，`next_snapshot_id`、`node_count`、`edge_count` 分别给出下一快照编号和本次图规模。原样重试同一次操作返回原回执。观察截止已推进或复用操作编号提交不同内容返回 409。CSV 格式错误返回 422 并给出行号。
 
-静态快照通过 `static-graph-v1` 返回无向边。缺失的逐笔次数在边和统计中以 `null` 表示。清单中的 `has_demo_updates` 标识已追加的演示版本，SLADE 返回 `not_evaluated`，Zebra 模型目录返回 `not_ready`。清单的 `kind` 和 `observed_until` 决定各窗口的用途。
+静态快照通过 `static-graph-v1` 返回无向边。缺失的逐笔次数在边和统计中以 `null` 表示。清单中的 `has_demo_updates` 标识当前会话追加的快照，SLADE 返回 `not_evaluated`，Zebra 模型目录返回 `not_ready`。清单的 `kind` 和 `observed_until` 决定各窗口的用途。
 
 当前 Docker 和开发启动方式都使用单个 API 工作进程。每个页面有独立的内存视图，关闭或刷新时可通过 `DELETE /api/demo-session` 释放。进程重启也会释放所有视图。[静态图格式](../data/README.md#演示中追加一片)
 
 ### Email Dept3 数据包
 
-页面默认选择 `email-eu-core-dept3`，版本从 `GET /api/datasets` 响应读取；`synthetic=false`、`timestamp_unit=seconds`、`timestamp_basis=relative`。当前和周期／持久查询默认账户为 `49`。合成样例及省略该字段的旧清单默认为 `timestamp_basis=unix`。相对数据的 ISO 日期仅为 UTC 1970 技术零点编码，不能用作真实发生日期；`t` 完整保留源文件中的相对秒。
+Email Dept3 的数据集 ID 为 `email-eu-core-dept3`。`synthetic=false`、`timestamp_unit=seconds`、`timestamp_basis=relative`。当前和周期／持久查询默认账户为 `49`。合成样例及省略该字段的旧清单默认为 `timestamp_basis=unix`。相对数据的 ISO 日期仅为 UTC 1970 技术零点编码，不能用作真实发生日期；`t` 完整保留源文件中的相对秒。
 
-相同接口直接支持该数据包。历史挖掘请求示例（`dataset_version` 替换为清单中的实际值）：
+相同接口直接支持该数据包。以下示例查询 Email Dept3 的原始时间窗口。
 
 ```json
 {
   "dataset_id": "email-eu-core-dept3",
-  "dataset_version": "email-eu-core-dept3-v2-430dde7de92f-undirected-v1",
+  "granularity": "original",
   "observed_until": "S12",
   "pattern": "periodic",
   "account": "49",
@@ -63,25 +62,25 @@ GET /api/datasets/synthetic-small/snapshots/S12?dataset_version=synthetic-small-
 }
 ```
 
-v2 固定保留 `0 ≤ t < 45,310,384` 的 12,099 条交互，原始压缩包仍完整保留 12,216 条。保留时段等宽分为 13 片，每片 58,091 分钟。S01—S11 有 9,525 条交互，S12 有 1,208 条，S13 单独保留 1,366 条。S12 返回 89 个节点和 320 条无向边。默认 `account="49", k=7` 的局部 core 返回 30 人、145 条内部边。
+数据包保留 `0 ≤ t < 45,310,384` 的 12,099 条交互，原始压缩包仍完整保留 12,216 条。保留时段等宽分为 13 片，每片 58,091 分钟。S01—S11 有 9,525 条交互，S12 有 1,208 条，S13 单独保留 1,366 条。S12 返回 89 个节点和 320 条无向边。默认 `account="49", k=7` 的局部 core 返回 30 人、145 条内部边。
 
-版本校验同时覆盖快照配置和读取口径。使用旧版本的请求返回 409，重新读取清单可取得当前版本。Dept3 的 SLADE、Zebra 和 UnderGS 按无向事件独立训练。`POST /api/anomalies/discover` 在 S12 评分，默认返回 Top-10，`top_r: null` 可取全部 88 个已评分账户。来源、逐片统计和重建命令见 [数据包说明](../data/email-eu-core-dept3/README.md)。
+Dept3 的 SLADE、Zebra 和 UnderGS 按无向事件独立训练。`POST /api/anomalies/discover` 在 S12 评分，默认返回 Top-10，`top_r: null` 可取全部 88 个已评分账户。来源、逐片统计和重建命令见 [数据包说明](../data/email-eu-core-dept3/README.md)。
 
 历史区间读取示例：
 
 ```text
-GET /api/datasets/synthetic-small/aggregate?start_snapshot_id=S03&end_snapshot_id=S07&dataset_version=synthetic-small-v3-undirected-v1&observed_until=S12
+GET /api/datasets/synthetic-small/aggregate?start_snapshot_id=S03&end_snapshot_id=S07&observed_until=S12
 ```
 
 仅接受 S01—S11 内包含两端的连续区间，允许 start=end。响应为 `AggregateResponse`：公共计算元数据、`start_snapshot_id`、`end_snapshot_id`、按时间排列的 `snapshot_ids`、`starts_at`、`ends_at`，以及与单快照一致的 `nodes`、`edges`、`stats`、`core_numbers`。实际时间从起始快照开始至结束快照结束，例如 S03—S07 为 `[10:20, 11:10)`。
 
 账户取实际存在集合的并集，保留孤立账户。无向边按节点对累计交互次数，密度和 core number 在聚合后的无向图上重新计算。单快照区间的四项图字段与对应快照接口相同。`result_kind=computed`，`method=historical-transaction-union-v1`。
 
-未知快照返回 404，逆序或端点为 S12/S13 返回 422，版本冲突返回 409。该接口只读取所选历史快照。历史挖掘使用单独提交的挖掘区间，其默认值为 S01—S11。
+未知快照返回 404，逆序或端点为 S12/S13 返回 422。该接口只读取所选历史快照。历史挖掘使用单独提交的挖掘区间，其默认值为 S01—S11。
 
 ## 2. 查询与结构传递
 
-Current Search 更改 TCCS 的起始快照时，通过 `GET /api/datasets/{dataset_id}/window-coreness` 传入 `start_snapshot_id`、`dataset_version` 和 `observed_until`，取得从起点至观测截止的无向聚合图核数，并将查询顶点的核数填入 Core k。单快照窗口直接复用当前快照的 `core_numbers`。用户可编辑 k 后再运行查询。
+Current Search 更改 TCCS 的起始快照时，通过 `GET /api/datasets/{dataset_id}/window-coreness` 传入 `start_snapshot_id`、`granularity` 和 `observed_until`，取得从起点至观测截止的无向聚合图核数，并将查询顶点的核数填入 Core k。单快照窗口直接复用当前快照的 `core_numbers`。用户可编辑 k 后再运行查询。
 
 当前 S12 并行核分解请求示例：
 
@@ -93,7 +92,6 @@ Content-Type: application/json
 ```json
 {
   "dataset_id": "synthetic-small",
-  "dataset_version": "synthetic-small-v3-undirected-v1",
   "observed_until": "S12",
   "snapshot_id": "S12",
   "account": "a-001",
@@ -101,7 +99,7 @@ Content-Type: application/json
 }
 ```
 
-页面默认在 S12 执行并行核分解，提交 `account`（`q`）和 `k`。响应使用 `method=sigmod25-parallel-kcore-v1`、`result_kind=computed`、`window_graph=null`。合成数据默认结果为五账户 `{a-001,a-002,a-007,a-008,a-013}`。省略 `account` 或 `k` 时使用数据集默认值。S12 无向简单投影的核数在后端进程内按数据版本复用。
+页面默认在 S12 执行并行核分解，提交 `account`（`q`）和 `k`。响应使用 `method=sigmod25-parallel-kcore-v1`、`result_kind=computed`、`window_graph=null`。合成数据默认结果为五账户 `{a-001,a-002,a-007,a-008,a-013}`。省略 `account` 或 `k` 时使用数据集默认值。后端可复用当前快照的核分解结果。快照文件修改后会重新计算。
 
 选择 TCCS 时发送 `algorithm="tccs"`，`start_snapshot_id` 可选 S01—S12，默认 S12。包含两端的窗口使用 `method=tccs-online-v1`。即使窗口只有 S12 或没有匹配结构，也返回 `window_graph`，含 `start_snapshot_id`、`end_snapshot_id`、`snapshot_ids`、`nodes`、`edges`、`stats`、`core_numbers`。核分解和显示使用窗口的无向并集，边上累计逐笔交互。
 
@@ -109,7 +107,7 @@ Content-Type: application/json
 
 显式传 `algorithm="parallel"` 时只接受 S12 单快照。旧请求省略 `algorithm` 时，省略起点或指定 S12 执行并行核分解，起点在 S01—S11 时执行 TCCS，沿用旧结构参数和指纹。
 
-`q` 存在但核数低于 `k` 时返回 200 和空 `structures`，页面展示查询所用的完整图。未知快照为 404，未来端点、结束不为 S12、逆序窗口或无效账户及参数为 422，版本冲突为 409。并行程序缺失、异常退出或超时返回 503。普通快照读取、TCCS 和 PKMC 由 Python 执行。查询读取的逐笔交互来自所选已观测窗口。
+`q` 存在但核数低于 `k` 时返回 200 和空 `structures`，页面展示查询所用的完整图。未知快照为 404，未来端点、结束不为 S12、逆序窗口或无效账户及参数为 422。并行程序缺失、异常退出或超时返回 503。普通快照读取、TCCS 和 PKMC 由 Python 执行。查询读取的逐笔交互来自所选已观测窗口。
 
 全局最大核使用 `POST /api/queries/max-core`，提交公共数据上下文及 `algorithm="pkmc"`，`snapshot_id` 默认为 S12。PKMC 只读取 S12，从完整无向简单投影自动求出最高非空核阶数及其成员。接口返回 `method="pkmc-v1"`、`result_kind="computed"`，完整最高阶核作为一个 `origin="max_core"` 的结构，包含所有同阶连通分量。例如 EmailDept3 返回 `parameters={"algorithm":"pkmc","max_core":7}`。时间证据和链接预测使用相同算法复核所选结构。空图返回空 `structures`，非空无边图返回 0-core。
 
@@ -120,15 +118,15 @@ Content-Type: application/json
 | `/api/patterns/mine` | 按 `pattern` 区分的参数、可选起止快照 | 运行 PHC-Query、OTCD、MBC-B、TD＋FT/AC、ONCE 或在线频率感知核 |
 | `/api/anomalies/discover` | 可选 `snapshot_id`（默认 S12）、`top_r`（默认 10） | S12 返回 SLADE 实际账户评分；历史直接请求返回未评估状态 |
 
-`Structure` 包含来源 `origin`、已提交条件 `parameters`、`members`、`snapshot_id`、版本与截止、`membership_hash`、方法标识、统计与可选证据。时间证据和兼容成对预测接口使用服务端返回的完整对象。
+`Structure` 包含来源 `origin`、已提交条件 `parameters`、`members`、`snapshot_id`、粒度与观察截止、`membership_hash`、方法标识、统计与可选证据。时间证据和兼容成对预测接口使用服务端返回的完整对象。
 
 异常响应不再包含 `structures`，而是 `snapshot_id`、`status: ok / not_evaluated`、`method=slade-v1`、`model_version`、`scored_at`、`training_snapshot_ids`、`accounts`、`unscored_accounts` 和 `message`。账户项包含 `account_id,rank,score,temporal_contrast_score,memory_generation_score`，按分数降序、ID 升序。综合分数为两项余弦距离的和除以 4，范围 [0,1]，分项范围 [0,2]；不设分类阈值，不解释为欺诈概率。`top_r` 接受 1—100 的整数或 `null`，省略时返回前 10 个账户。页面用 `top_r: null` 读取全部评分，供查询结果分析筛选社区成员，异常排名显示前 10 名。
 
 S01—S11 直接请求为 `not_evaluated`、空 accounts；S12 返回 `ok`，空 accounts 表示没有可评分账户，不等于已证明无异常。没有交互历史的账户列入 `unscored_accounts`，reason 为 `no_interaction_history`。请求 S13 或未知快照返回 404。省略 snapshot_id 仍默认为 S12；旧异常 Structure 不再受支持。
 
-04 在历史、现在和未来均独立加载 S12 SLADE 账户评分，未来标为 S12 异常背景。点击账户先回 S12 并在 03 以红橙色和尺寸定位，不改变查询参数、查询成员、05 轨迹或未来范围。刷新不自动定位，保留仍有效的同模型账户选择；数据／模型版本改变时清除旧依据。提交查询或显式选择结果清除账户定位。
+04 在历史、现在和未来均独立加载 S12 SLADE 账户评分，未来标为 S12 异常背景。点击账户先回 S12 并在 03 以红橙色和尺寸定位，不改变查询参数、查询成员、05 轨迹或未来范围。刷新不自动定位，保留仍有效的同模型账户选择；数据集、观测截止或模型改变时清除旧依据。提交查询或显式选择结果清除账户定位。
 
-服务端按照来源重新执行查询或历史算法，复核结构 ID、版本、快照、成员和哈希，并使用重新得到的统计。请求使用已提交的结构。历史单结果方法以提交区间末尾作为结构参考快照，时域核按各结果的最紧区间计算结构统计。
+服务端按照来源重新执行查询或历史算法，复核结构 ID、粒度、快照、成员和哈希，并使用重新得到的统计。请求使用已提交的结构。历史单结果方法以提交区间末尾作为结构参考快照，时域核按各结果的最紧区间计算结构统计。
 
 ### 历史挖掘参数与输出
 
@@ -147,7 +145,7 @@ S01—S11 直接请求为 `not_evaluated`、空 accounts；S12 返回 `ok`，空
 
 六种方法均可同时提交 `start_snapshot_id` 和 `end_snapshot_id`，首尾均包含。省略两端时，内置数据集的 PHC-Query 和 OTCD 使用各自的默认窗口，其他方法使用 S01—S11。仅填一端、逆序或选择 S12／S13 均返回 422，未知快照返回 404。
 
-周期、持久与爆发查询中，提交的 `account` 须非空且存在于所选历史区间的账户并集。内置数据集去除账户首尾空白，导入数据集使用原始 ID。爆发查询仅在最大爆发核包含该节点时返回结果，省略 `account` 仍返回全局爆发核。k 为正整数，epsilon 在 `[0,1]`，l 为不超过区间快照数且不少于 2 的整数，delta 为正有限数。频率感知核不接受 account，t 为不超过区间快照数的正整数，f 为 `[0,1]` 内的有限数。其他方法的字段及未知字段均返回 422。仅发送 `{公共上下文, pattern}` 使用该方法的默认参数。无数据集为 404，版本冲突为 409，本地历史文件或帧缺失为 404。
+周期、持久与爆发查询中，提交的 `account` 须非空且存在于所选历史区间的账户并集。内置数据集去除账户首尾空白，导入数据集使用原始 ID。爆发查询仅在最大爆发核包含该节点时返回结果，省略 `account` 仍返回全局爆发核。k 为正整数，epsilon 在 `[0,1]`，l 为不超过区间快照数且不少于 2 的整数，delta 为正有限数。频率感知核不接受 account，t 为不超过区间快照数的正整数，f 为 `[0,1]` 内的有限数。其他方法的字段及未知字段均返回 422。仅发送 `{公共上下文, pattern}` 使用该方法的默认参数。无数据集为 404，本地历史文件或帧缺失为 404。
 
 响应为 `PatternsResponse`，`analysis_snapshot_ids` 给出实际计算的快照，`reference_snapshot_id` 为区间终点。结果标记为 `computed`。合法无解返回 200、空列表及原因。
 
@@ -190,7 +188,7 @@ S01—S11 直接请求为 `not_evaluated`、空 accounts；S12 返回 `ok`，空
 
 ## 4. 未来 k-core 社区预测
 
-先读取 `GET /api/datasets/{id}/link-prediction/models?dataset_version=...&observed_until=S12&horizon=1`。模型目录返回所选步长 `horizon` 和 Zebra 状态 `ready / not_ready / conflict`，并提供模型版本或未就绪原因。
+先读取 `GET /api/datasets/{id}/link-prediction/models?horizon=1`。模型目录返回所选步长 `horizon` 和 Zebra 状态 `ready / not_ready / conflict`，并提供模型版本或未就绪原因。
 
 已接入近期交互校准的模型返回 `probability_calibration=recent-pair-logistic-v1`。校准输入包含基础模型分数、最后一个已观测快照是否连边，以及最近三个快照内的连边快照数和交互总次数。基础版本的这一字段为 null，概率沿用温度校准。两个预测接口使用当前模型版本的同一份概率。
 
@@ -216,7 +214,7 @@ POST /api/link-prediction/community
 
 `comparison` 的 `retained`、`added`、`exited` 分别列出两个社区的交集、目标快照独有成员和 S12 独有成员。`max_coreness` 是预测社区内的最高核数，`key_nodes` 包含所有并列最高的节点及其 `account_id`、`observed_coreness` 和 `predicted_coreness`。新增节点的 `observed_coreness` 为 null。预测未形成社区时，`max_coreness` 为 null、关键节点列表为空。没有历史候选或可评分对时，整个 `comparison` 为 null。
 
-页面按数据版本、已提交的 q、k、阈值、目标快照和模型版本匹配响应。03 展示最终社区并支持悬停查看无向连边概率，05 展示成员变化和预计退出的节点。全图概率按步长缓存，S13 概率供两个预测接口复用。权重缺失、损坏或 CUDA 不可用返回 503，数据版本或模型指纹冲突返回 409。
+页面按数据集、时间粒度、观察截止、已提交的 q、k、阈值、目标快照和模型版本匹配响应。03 展示最终社区并支持悬停查看无向连边概率，05 展示成员变化和预计退出的节点。全图概率按步长缓存，S13 概率供两个预测接口复用。权重缺失、损坏或 CUDA 不可用返回 503，训练数据与模型指纹冲突返回 409。
 
 ### 成对预测兼容接口
 
@@ -250,7 +248,7 @@ Zebra 加载权重和 S11 预热状态，再处理真实 S12 事件。匹配模�
 
 同一对顶点跨社区概率一致。真实事件推进与成对评分分开，评分只读模型状态。
 
-权重缺失、损坏或 GPU 不可用返回 503。模型与历史数据指纹或数据版本冲突返回 409。前端隐藏失配结果并提供重试。
+权重缺失、损坏或 GPU 不可用返回 503。模型与历史训练数据不匹配返回 409。前端隐藏失配结果并提供重试。
 
 ### 兼容接口
 
@@ -272,11 +270,11 @@ Zebra 加载权重和 S11 预热状态，再处理真实 S12 事件。匹配模�
 | --- | --- |
 | 200 + `structures=[]` | 查询无匹配结构；异常使用 accounts 和独立的 status，不返回 structures |
 | 404 | 数据集、已观测快照或本地数据文件不存在 |
-| 409 | 数据版本、模型训练事件指纹或所选结构上下文不一致 |
+| 409 | 上传的观察截止已推进、模型训练数据或提交的证据失配 |
 | 422 | 参数、时间边界、账户、结构成员或来源无效 |
 | 503 | SLADE 或 Zebra 权重缺失／损坏／加载失败，或 CUDA 不可用 |
 
-错误信息使用 FastAPI 的 `detail` 字段。前端错误时隐藏失配结果并提供重试。聚合缓存键包含版本和起止快照，拖动约 150ms 防抖、释放立即提交。历史挖掘缓存键包含版本、方法和已提交参数。当前查询缓存包含版本、快照、已提交条件，证据增加成员哈希。未来社区缓存按观察截止、数据版本、已提交的 q、k、阈值、模型和模型版本区分。
+错误信息使用 FastAPI 的 `detail` 字段。前端错误时隐藏失配结果并提供重试。各阶段按数据集、时间粒度和观测截止区分缓存。聚合查询还使用起止快照，拖动约 150ms 防抖，释放立即提交。历史挖掘和当前查询按方法和已提交参数复用结果。未来预测还区分 q、k、阈值、预测步长和模型。
 
 ### 全周期联合报告
 
@@ -298,7 +296,7 @@ Zebra 加载权重和 S11 预热状态，再处理真实 S12 事件。匹配模�
 - `done` 表示模型流已结束，页面保存拼接后的报告。
 - `error` 的 `detail` 描述流中的故障。页面保留已收到的正文。
 
-连接建立前的配置、限流或证据错误使用 HTTP 状态码和 `detail`。数据或模型版本失配需要重新提交对应证据。配置方法见 [工程 README](../README.md#开发启动)。
+连接建立前的配置、限流或证据错误使用 HTTP 状态码和 `detail`。观测数据或模型失配需要重新提交对应证据。配置方法见 [工程 README](../README.md#开发启动)。
 
 `POST /api/reports/follow-up` 接收同一份报告的证据引用，另附 `report_content`（首份报告原文）、`turns`（按序排列的 `question` 和 `answer`）以及本轮 `question`。有首条消息时一并传入 `initial_prompt`。后端复核证据，用首条消息、原报告及完成的问答构建 DeepSeek 上下文。追问沿用上述流式事件。界面会保留部分回复供阅读和重试，并在回复完成时保存本轮问答。
 
@@ -315,11 +313,11 @@ Zebra 加载权重和 S11 预热状态，再处理真实 S12 事件。匹配模�
 - `algorithms/affinity/demo.py`：仅供旧接口兼容的份额适配器。
 - `app/repositories/datasets.py`：本地数据读取与未来回放隔离。
 
-接入正式方法时保留数据版本、时间边界、固定成员、完整候选归一化与来源标识，再为该方法补充相应验证。SLADE 已实际训练并接入 GPU，正式亲和度模型与真实金融数据仍属于后续阶段。
+接入正式方法时保留数据集名称、时间边界、固定成员、完整候选归一化与来源标识，再为该方法补充相应验证。SLADE 已实际训练并接入 GPU，正式亲和度模型与真实金融数据仍属于后续阶段。
 
 ## Temporal granularity
 
 Read the dataset's `granularities` from `GET /api/datasets`, then request `GET /api/datasets/{id}/snapshots` with an optional `granularity` query parameter. The first listed value is the default. EmailDept3 supports `weekly` and `monthly`. An explicit `original` request for EmailDept3 returns HTTP 422.
-Use the catalog's `dataset_version` and `observed_until` for all following graph, model and report requests. Weekly and monthly windows span 7 and 30 days, respectively, counted backwards from the original observation cutoff. The earliest observed window may be shorter. Every observed event falls into exactly one half-open window. A matching native interval uses the original catalog and model artifacts.
+Send the selected `granularity` with subsequent graph, model and report requests. Omit `observed_until` to use the latest observed snapshot, or supply it to check the expected cutoff. Weekly and monthly windows span 7 and 30 days, respectively, counted backwards from the original observation cutoff. The earliest observed window may be shorter. Every observed event falls into exactly one half-open window. A matching native interval uses the original catalog and model artifacts.
 
 Static CSV updates advance the original dataset by one native interval. A resliced view includes each static graph once, in the window containing the closing instant of its native interval. These edges carry unknown interaction counts. The ordinary analysis APIs use observed data only.

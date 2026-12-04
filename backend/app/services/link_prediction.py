@@ -94,7 +94,7 @@ def full_network_prediction(repository, manifest, models_dir, *, horizon=1):
     current_meta = next(m for m in manifest.snapshots if m.snapshot_id == manifest.observed_until)
     current = read_window(repository, manifest, current_meta, metadata["origin_timestamp"])
     key = (
-        str(models_dir.resolve()), manifest.dataset_id, manifest.dataset_version, horizon,
+        str(models_dir.resolve()), manifest.dataset_id, horizon,
         artifact["model_version"], artifact["checkpoint_sha256"],
         metadata["history_fingerprint"], current.snapshot_id, current.end,
         event_fingerprint(current.events),

@@ -16,7 +16,7 @@ const { store, snapshot, context, ready, queryResult, queryResults, runQuery } =
 const startSnapshots = computed(() => Array.from({ length: store.presentIndex + 1 }, (_, i) => snapshotId(i)))
 const usesParameters = computed(() => store.currentAlgorithm !== 'pkmc')
 const start = computed(() => store.draft.start_snapshot_id ?? store.observedUntil)
-const spansSnapshots = computed(() => start.value !== store.observedUntil)
+const spansSnapshots = computed(() => !!start.value && start.value !== store.observedUntil)
 const windowQuery = useQuery({
   queryKey: computed(() => ['window-coreness', context.value, start.value]),
   queryFn: ({ queryKey: [, scope, first], signal }) => getWindowCoreness(scope, first, { signal }),
@@ -24,6 +24,7 @@ const windowQuery = useQuery({
   staleTime: Infinity,
 })
 const coreNumbers = computed(() => {
+  if (!start.value) return
   if (!spansSnapshots.value) return snapshot.value?.core_numbers
   const result = windowQuery.data.value
   if (ready.value && matchesContext(result, context.value) && result.start_snapshot_id === start.value)
@@ -33,7 +34,7 @@ const coreNumbers = computed(() => {
 function selectWindow(first) {
   if (first === start.value) return
   store.draft.start_snapshot_id = first
-  store.draft.k = null // Await this window's coreness before offering to run the query.
+  if (store.draft.k !== undefined) store.draft.k = null // Update an existing k for the new window.
 }
 
 watchEffect(() => {
@@ -46,6 +47,7 @@ watchEffect(() => {
 })
 const validParameters = computed(function () {
   if (!usesParameters.value) return true
+  if (!start.value) return false
   const { account, k } = store.draftParameters
   return !!account.trim() && Number.isInteger(k) && k >= 0 && k <= 10000
 })
@@ -82,7 +84,7 @@ const validParameters = computed(function () {
       <QueryState v-if="spansSnapshots && windowQuery.isError.value" :query="windowQuery" />
     </template>
     <div class="control-actions">
-      <el-button v-if="usesParameters" :disabled="!ready" @click="store.resetQueryDraft(); clearError()">Reset</el-button>
+      <el-button :disabled="!ready" @click="store.resetAnalysis(); clearError()">Reset</el-button>
       <el-button
         native-type="submit"
         type="primary"

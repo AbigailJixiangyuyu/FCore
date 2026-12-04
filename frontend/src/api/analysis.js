@@ -1,8 +1,12 @@
 import { getJson, postJson } from './client.js'
 
+export function requestContext({ dataset_id, granularity, observed_until }) {
+  return { dataset_id, granularity, observed_until }
+}
+
 function contextParams(context, extra) {
   return new URLSearchParams({
-    dataset_version: context.dataset_version,
+    granularity: context.granularity,
     observed_until: context.observed_until,
     ...extra,
   })
@@ -12,7 +16,8 @@ export function matchesContext(response, context) {
   return !!(
     response && context &&
     response.dataset_id === context.dataset_id &&
-    response.dataset_version === context.dataset_version &&
+    response.granularity === context.granularity &&
+    (!response.observedEnd || !context.observedEnd || response.observedEnd === context.observedEnd) &&
     response.observed_until === context.observed_until
   )
 }
@@ -53,7 +58,7 @@ export function getWindowCoreness(context, start, options) {
 }
 
 export function analyze(path, context, parameters, options) {
-  return postJson(path, { ...context, ...parameters }, options)
+  return postJson(path, { ...requestContext(context), ...parameters }, options)
 }
 
 export function getPredictionModels(context, horizon, options) {

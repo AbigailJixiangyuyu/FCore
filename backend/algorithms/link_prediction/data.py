@@ -67,7 +67,7 @@ def prepare_history(repository, manifest) -> tuple[tuple[Window, ...], dict]:
         previous = end
     windows = tuple(read_window(repository, manifest, meta, origin) for meta in history)
     metadata = {
-        "dataset_id": manifest.dataset_id, "dataset_version": manifest.dataset_version,
+        "dataset_id": manifest.dataset_id,
         "origin_timestamp": origin, "window_seconds": width,
         "history_snapshot_ids": [w.snapshot_id for w in windows],
         "training_target_snapshot_ids": [w.snapshot_id for w in windows[1:-2]],

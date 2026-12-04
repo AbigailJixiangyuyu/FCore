@@ -21,7 +21,7 @@ HTTP 路由位于 `app/api`，业务编排位于 `app/services`，本地文件�
 
 原始交互按快照保存在 `Sxx.csv`，表头为 `u,v,t`，`t` 是数值秒时间戳，重复行保留。`timestamp_basis=unix` 为默认口径；官方来源只有相对时间时必须明确标记 `relative`，保留原值，ISO 边界以技术零点编码，不冒充真实日期。节点和时间配置独立保存为 JSON，读取只打开对应快照的 CSV，标准库即可处理。字段与实时派生统计见 [图数据结构](../data/README.md)。SLADE 使用该边流，不读取场景注释，原始评分按账户返回。每次请求加载独立 GPU 模型及 S11 预热状态后处理 S12，缺少权重或 CUDA 时返回明确 503；不在请求中训练。配置、模型产物和训练截止见 [算法说明](algorithms/anomaly/README.md)。
 
-在 `demo/` 下执行 `uv run --directory backend python -m scripts.import_email_dept3`，可从本地归档生成 Email Dept3 的无向快照。数据包含 89 个节点、12,099 次交互和 13 个等宽快照，每片 58,091 分钟。读取既有 CSV 时自动统一排列端点，接口版本带 `-undirected-v1`。SLADE、Zebra 和 UnderGS 均有匹配的 GPU 权重。替换数据包后重启后端以清除文件缓存。[数据包说明](../data/email-eu-core-dept3/README.md)
+在 `demo/` 下执行 `uv run --directory backend python -m scripts.import_email_dept3`，可从本地归档生成 Email Dept3 的无向快照。数据包含 89 个节点、12,099 次交互和 13 个等宽快照，每片 58,091 分钟。读取既有 CSV 时自动统一排列端点。SLADE、Zebra 和 UnderGS 均有匹配的 GPU 权重。替换数据包后，后续请求按观测内容重新识别数据。[数据包说明](../data/email-eu-core-dept3/README.md)
 
 完整安装与启动见上一级 README，字段、结构传递和错误见 [接口接入说明](API_INTEGRATION.md)。仅 `DatasetRepository.replay()` 可读取未来交易，页面不调用保留的观测接口。
 

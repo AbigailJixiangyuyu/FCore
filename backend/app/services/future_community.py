@@ -125,5 +125,5 @@ def forecast_community(
     return {
         **scope.metadata("computed", ZEBRA.method),
         **result,
-        "result_fingerprint": fingerprint([dataset_id, manifest.dataset_version, result]),
+        "result_fingerprint": fingerprint([dataset_id, scope.context.granularity, result]),
     }

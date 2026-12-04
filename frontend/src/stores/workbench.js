@@ -1,52 +1,41 @@
 import { defineStore } from 'pinia'
-import queryDefaults from '../../../config/query-defaults.json'
+import queryDefaults from '../../../config/query-defaults.json' with { type: 'json' }
 import { currentAlgorithms, historyAlgorithms } from '../domain/algorithms.js'
 import { forecastSnapshotId, snapshotId, snapshotIndex } from '../domain/timeline.js'
 
 export const DEFAULT_DATASET_ID = 'ethereum-eth'
 let nextAnalysisRunId = 0
 
-function historyDefaults(defaults, presentIndex, resliced) {
-  const window = { start_snapshot_id: snapshotId(resliced ? Math.max(0, presentIndex - 11) : 0), end_snapshot_id: snapshotId(Math.max(0, presentIndex - 1)) }
-  return Object.fromEntries(
-    Object.keys(historyAlgorithms).map(pattern => [
-      pattern, resliced ? { ...defaults[pattern], ...window } : { ...window, ...defaults[pattern] },
-    ]),
-  )
+function historyForms() {
+  const window = { start_snapshot_id: '', end_snapshot_id: '' }
+  return {
+    historical_core: { ...window, k: null },
+    temporal_core: { ...window, k: null },
+    burst: { ...window, account: '', l: null, delta: null },
+    periodic: { ...window, account: '', k: null, epsilon: null },
+    durable: { ...window, account: '', k: null },
+    frequency: { ...window, k: null, t: null, f: null },
+  }
 }
 
-function currentDefaults(defaults, observedUntil) {
+function currentForms() {
   return {
-    parallel: { ...defaults.local_core },
-    tccs: { ...defaults.local_core, start_snapshot_id: observedUntil },
+    parallel: { account: '', k: null },
+    tccs: { account: '', k: undefined, start_snapshot_id: '' },
     pkmc: {},
   }
+}
+
+function futureForm() {
+  return { account: '', k: null, threshold: 0.5, horizon: null }
 }
 
 function queryAccount(account, state) {
   return state.literalAccountIds ? account : account.trim()
 }
 
-function initialState(datasetId = DEFAULT_DATASET_ID, suggested, observedUntil = 'S12', updated = false, resliced = false) {
+function initialState(datasetId = DEFAULT_DATASET_ID, observedUntil = 'S12', updated = false, resliced = false) {
   const presentIndex = snapshotIndex(observedUntil)
-  const defaults = queryDefaults[datasetId] || {
-    ...queryDefaults['email-eu-core-dept3'], // Fallback parameters for uploaded CSVs.
-    historical_core: { k: 1 },
-    temporal_core: { k: 1 },
-  }
-  const account = suggested?.current_account ?? defaults.local_core.account
-  const historyAccount = suggested?.history_account ?? (queryDefaults[datasetId] ? defaults.periodic.account : account)
-  let profile = defaults
-  if (suggested) profile = {
-    ...defaults,
-    local_core: { account, k: suggested.current_k },
-  }
-  if (suggested && !queryDefaults[datasetId]) Object.assign(profile, {
-    periodic: { ...defaults.periodic, account: historyAccount, k: 1 },
-    durable: { ...defaults.durable, account: historyAccount, k: 1 },
-    burst: { ...defaults.burst, account: historyAccount },
-    future_core: { account: historyAccount, k: 1 },
-  })
   return {
     datasetId,
     observedUntil,
@@ -54,20 +43,21 @@ function initialState(datasetId = DEFAULT_DATASET_ID, suggested, observedUntil =
     timeIndex: null,
     historyStartIndex: resliced ? Math.max(0, presentIndex - 11) : 0,
     historyEndIndex: presentIndex - 1,
+    historyRangeBeforeRun: null,
     pattern: Object.keys(historyAlgorithms)[0],
-    historyDrafts: historyDefaults(profile, presentIndex, resliced),
-    historySubmitted: historyDefaults(profile, presentIndex, resliced),
+    historyDrafts: historyForms(),
+    historySubmitted: historyForms(),
     currentAlgorithm: Object.keys(currentAlgorithms)[0],
-    currentDrafts: currentDefaults(profile, observedUntil),
-    currentSubmitted: currentDefaults(profile, observedUntil),
+    currentDrafts: currentForms(),
+    currentSubmitted: currentForms(),
     analysisRunId: null,
     querySelection: '',
     graphLocation: null,
     historySelection: '',
-    currentAnchor: account,
-    historyAnchor: historyAccount,
-    futureDraft: { ...profile.future_core, threshold: 0.5, horizon: 1 },
-    futureSubmitted: { ...profile.future_core, threshold: 0.5, horizon: 1 },
+    currentAnchor: '',
+    historyAnchor: '',
+    futureDraft: futureForm(),
+    futureSubmitted: futureForm(),
     metric: 'auto',
   }
 }
@@ -127,10 +117,11 @@ export const useWorkbenchStore = defineStore('workbench', {
     },
     historySearchLength: function () {
       const { start_snapshot_id: start, end_snapshot_id: end } = this.historyDraft
-      return snapshotIndex(end) - snapshotIndex(start) + 1
+      return start && end ? snapshotIndex(end) - snapshotIndex(start) + 1 : 0
     },
     validHistoryParameters: function (state) {
       const parameters = this.historyDraftParameters
+      if (this.historySearchLength < 1) return false
       if ('account' in parameters && !parameters.account.trim()) return false
       if (state.pattern === 'burst')
         return (
@@ -189,7 +180,7 @@ export const useWorkbenchStore = defineStore('workbench', {
       return { ...state.futureDraft, account: queryAccount(state.futureDraft.account, state) }
     },
     futureSnapshotId: function (state) {
-      return forecastSnapshotId(state.observedUntil, state.futureSubmitted.horizon)
+      return state.futureSubmitted.horizon ? forecastSnapshotId(state.observedUntil, state.futureSubmitted.horizon) : ''
     },
     futureParameters: function (state) {
       return {
@@ -198,8 +189,9 @@ export const useWorkbenchStore = defineStore('workbench', {
       }
     },
     validFutureParameters: function () {
-      const { account, k } = this.futureDraftParameters
-      return !!account.trim() && Number.isInteger(k) && k >= 0 && k <= 10000
+      const { account, k, horizon, threshold } = this.futureDraftParameters
+      return !!account.trim() && Number.isInteger(k) && k >= 0 && k <= 10000 &&
+        Number.isInteger(horizon) && Number.isFinite(threshold) && threshold >= 0 && threshold <= 1
     },
     hasPendingFutureParameters: function (state) {
       const { account, k, threshold, horizon } = this.futureDraftParameters
@@ -212,9 +204,16 @@ export const useWorkbenchStore = defineStore('workbench', {
   actions: {
     clearAnalysis: function () {
       this.analysisRunId = null
+      this.historyRangeBeforeRun = null
       this.querySelection = ''
       this.historySelection = ''
       this.graphLocation = null
+    },
+    resetAnalysis: function () {
+      if (!this.analysisRunId) return
+      const range = this.historyRangeBeforeRun
+      this.clearAnalysis()
+      if (range) this.selectHistoryRange(...range)
     },
     beginAnalysis: function () {
       this.clearAnalysis()
@@ -225,8 +224,8 @@ export const useWorkbenchStore = defineStore('workbench', {
       this.clearAnalysis()
       this[field] = algorithm
     },
-    selectDataset: function (dataset) {
-      this.$patch(initialState(dataset.dataset_id, dataset.query_defaults, dataset.observed_until, dataset.has_demo_updates, !!dataset.granularity && dataset.granularity !== 'original'))
+    selectDataset: function (dataset, resliced = false) {
+      this.$patch(initialState(dataset.dataset_id, dataset.observed_until, dataset.has_demo_updates, resliced))
     },
     selectTime: function (index) {
       const timeIndex = Math.max(0, Math.min(this.presentIndex + 1, Math.round(index)))
@@ -237,10 +236,12 @@ export const useWorkbenchStore = defineStore('workbench', {
         this.timeIndex = timeIndex
       }
     },
-    selectHistoryRange: function (start, end) {
+    selectHistoryRange: function (start, end, { fromResult = false } = {}) {
       const historyEndIndex = Math.max(0, Math.min(this.presentIndex - 1, Math.round(end)))
       const historyStartIndex = Math.max(0, Math.min(historyEndIndex, Math.round(start)))
       if (this.stage !== 'history') this.clearAnalysis()
+      if (this.historyRangeBeforeRun && !fromResult)
+        this.historyRangeBeforeRun = [historyStartIndex, historyEndIndex]
       if (this.historyResultWindow && (
         historyStartIndex !== this.historyStartIndex || historyEndIndex !== this.historyEndIndex
       )) this.historySelection = ''
@@ -251,6 +252,7 @@ export const useWorkbenchStore = defineStore('workbench', {
       this.beginAnalysis()
     },
     commitHistory: function () {
+      const previousRange = [this.historyStartIndex, this.historyEndIndex]
       const parameters = this.historyDraftParameters
       this.historySubmitted[this.pattern] = parameters
       this.selectHistoryRange(
@@ -258,19 +260,11 @@ export const useWorkbenchStore = defineStore('workbench', {
         snapshotIndex(parameters.end_snapshot_id),
       )
       this.beginAnalysis()
-    },
-    resetHistoryDraft: function () {
-      this.historyDrafts[this.pattern] = { ...this.historySubmitted[this.pattern] }
-    },
-    resetQueryDraft: function () {
-      this.currentDrafts[this.currentAlgorithm] = { ...this.submitted }
+      this.historyRangeBeforeRun = previousRange
     },
     commitFuture: function () {
       this.futureSubmitted = this.futureDraftParameters
       this.beginAnalysis()
-    },
-    resetFutureDraft: function () {
-      this.futureDraft = { ...this.futureSubmitted }
     },
     selectCurrent: function (structure, { explicit = true } = {}) {
       this.querySelection = structure.membership_hash

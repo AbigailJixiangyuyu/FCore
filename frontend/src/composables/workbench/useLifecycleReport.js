@@ -1,8 +1,9 @@
 import { computed, onScopeDispose, ref, watch } from 'vue'
 
-import { matchesContext } from '../../api/analysis.js'
+import { matchesContext, requestContext } from '../../api/analysis.js'
 import { postJsonLines } from '../../api/client.js'
 import { readPaperReport, writePaperReport } from '../../domain/paperReport.js'
+import { isRecordedReportContext, loadRecordedReport } from '../../domain/recordedReport.js'
 import { forecastEvidence, structureEvidence } from '../../domain/reportEvidence.js'
 
 export function useLifecycleReport(workbench) {
@@ -45,7 +46,7 @@ export function useLifecycleReport(workbench) {
   }
   onScopeDispose(cancel)
   const paperView = computed(() => workbench.viewLayout?.value === 'paper')
-  watch([context, paperView], ([next, paper], previous) => {
+  watch([context, paperView], async ([next, paper], previous, onCleanup) => {
     const changed = !matchesContext(next, activeContext)
     if (changed) {
       cancel()
@@ -55,12 +56,25 @@ export function useLifecycleReport(workbench) {
     }
     if (!paper || !next || (!changed && previous?.[1])) return
     const saved = readPaperReport(next)
-    if (saved) {
+    if (saved && (Object.keys(saved.slots).length || saved.question)) {
       cancel()
       resetReport(saved.question)
       slots.value = saved.slots
       completedReport.value = saved.report
       turns.value = saved.turns
+    } else if (isRecordedReportContext(next) && !Object.keys(slots.value).length) {
+      const controller = new AbortController()
+      onCleanup(() => controller.abort())
+      try {
+        const recorded = await loadRecordedReport(next, controller.signal)
+        if (controller.signal.aborted || Object.keys(slots.value).length) return
+        slots.value = recorded.slots
+        completedReport.value = recorded.report
+        turns.value = recorded.turns
+      } catch (err) {
+        if (!controller.signal.aborted && !Object.keys(slots.value).length)
+          error.value = 'Could not load the recorded report. ' + err.message
+      }
     }
   }, { immediate: true, flush: 'sync' })
 
@@ -115,7 +129,7 @@ export function useLifecycleReport(workbench) {
   async function requestReply({ text, followUp }) {
     const controller = new AbortController()
     let thinkingStartedAt
-    const body = { ...activeContext }
+    const body = requestContext(activeContext)
     for (const [key, slot] of Object.entries(slots.value)) body[key] = slot.reference
     activeRequest = controller
     requestKind.value = followUp ? 'follow-up' : 'report'

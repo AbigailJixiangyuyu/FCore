@@ -73,13 +73,13 @@ function locateMember(accountId) {
       </span>
       <span v-else-if="selected" class="summary-context risk-coverage">
         {{ selected.observed_until }}<template v-if="risk"> · {{ risk.scoredCount }}/{{ members.length }} scored</template> ·
-        <el-popover trigger="click" placement="top-end" :width="235">
+        <el-popover trigger="click" placement="top-end" :width="320">
           <template #reference>
             <el-button link type="primary" :aria-label="`Show coreness for all ${members.length} community members`">
               Coreness
             </el-button>
           </template>
-          <div class="member-table" role="region" aria-label="Community member coreness" tabindex="0">
+          <div class="member-table coreness-table" role="region" aria-label="Community member coreness" tabindex="0">
             <table>
               <thead>
                 <tr>

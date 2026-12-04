@@ -27,13 +27,13 @@ def _structure(scope: AnalysisScope, reference: StructureReference, cache: Paral
 def verify_evidence(
     scope: AnalysisScope, request: ReportRequest, cache: ParallelCoreCache, models_dir: Path
 ) -> dict:
-    context = request.model_dump(include={"dataset_id", "dataset_version", "observed_until"})
+    context = request.model_dump(include={"dataset_id", "granularity", "observed_until"})
     for stage in ("history", "current", "future"):
         ref = getattr(request, stage)
         if ref is None:
             continue
-        if any(getattr(ref, key) != value for key, value in context.items()):
-            raise HTTPException(409, f"Submit {stage.title()} evidence from the active dataset version.")
+        if not scope.matches_evidence(ref):
+            raise HTTPException(409, f"Submit {stage.title()} evidence from the selected dataset and time window.")
     history = _structure(scope, request.history, cache, "History") if request.history else None
     current = _structure(scope, request.current, cache, "Current") if request.current else None
     scores = None

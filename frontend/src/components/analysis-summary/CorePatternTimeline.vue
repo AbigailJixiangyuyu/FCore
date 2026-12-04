@@ -73,6 +73,7 @@ const ticks = computed(() => snapshots.value.map((id, index) => ({
         <strong>{{ evidence.frequency }}</strong> cycles
       </span>
     </div>
+    <h3 v-if="periodic">k-Core Time Series</h3>
     <div
       class="core-pattern-timeline"
       :style="{ '--snapshot-count': snapshots.length }"
@@ -109,7 +110,11 @@ const ticks = computed(() => snapshots.value.map((id, index) => ({
         <span>{{ tick.id }}</span>
       </button>
     </div>
-    <p v-if="periodic" class="pattern-key">k-Core Time Series <span>1 {{ coreLabel }} present · 0 absent</span></p>
+    <p v-if="periodic" class="pattern-key">
+      <strong>Legend</strong>
+      <span><span class="core-pattern-state formed">1</span> {{ coreLabel }} present</span>
+      <span><span class="core-pattern-state">0</span> {{ coreLabel }} absent</span>
+    </p>
     <DurableMemberChart
       v-if="!periodic && evidence.member_count_series?.length"
       :structure="structure"
